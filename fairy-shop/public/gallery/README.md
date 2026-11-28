@@ -26,20 +26,22 @@ run it — the path is resolved relative to the script's own location.)
 
 What it does (see [scripts/optimizeGallery.js](../../scripts/optimizeGallery.js)):
 - Downscales anything larger than **1800px** on its longest edge (never upscales).
-- Re-encodes to **WebP** at quality 82 — near-invisible quality loss, ~90% smaller.
+- Re-encodes to **WebP** at quality 82: near-invisible quality loss, ~90% smaller.
 - Preserves each file's original **mtime**, so gallery ordering stays the same.
 - Drops non-displayable files (e.g. `.tif`) and skips files that are already WebP.
+- Regenerates `src/galleryManifest.json` when it finishes.
 
 It rewrites files **in place**, so keep your master originals backed up elsewhere.
-After optimizing, regenerate the manifest (next section). Then `npm run build` and
-check `dist/` is comfortably under 1 GB before pushing.
+After optimizing, run `npm run build` and check that `dist/` is under 1 GB. Commit
+the gallery folder and `src/galleryManifest.json` together.
 
 > Tune `MAX_DIM` (max pixels) and `WEBP_QUALITY` at the top of the script if you
 > want higher fidelity or smaller files.
 
 ## Important: After Adding/Removing Images
 
-Whenever you add or remove images from any gallery folder, you **MUST** run:
+The optimizer updates the manifest for you. If you add or remove images without
+running the optimizer, you **MUST** run:
 
 ```bash
 npm run update-gallery
@@ -63,7 +65,7 @@ This will regenerate the `galleryManifest.json` file to match your actual files.
 ### How it works:
 - The script scans all folders in `public/gallery/`
 - Finds all image files (jpg, jpeg, png, gif, webp)
-- Files named `preview.*` are automatically used as category preview images
+- Files with names that start with `preview` are sorted first in their category
 - Generates the manifest at `src/galleryManifest.json`
 
 ### Folders:

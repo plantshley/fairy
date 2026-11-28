@@ -35,9 +35,9 @@ export const SHOP_CATEGORIES = [
 ];
 
 export const shopProducts = [
+  { slug: 'silver-light',     title: 'Silver Light Lolita Griffon',     price: '$40',   category: 'griffon',    kofiUrl: 'https://ko-fi.com/s/cf55179e18' },
   { slug: 'strawb-cream',     title: 'Soft Strawberry Cream Leggie Lovely',     price: '$50',   category: 'lovely',    kofiUrl: 'https://ko-fi.com/s/1e6275e604' },
   { slug: 'carrot-cake',     title: 'Baby Bun Carrot Cake',     price: '$25',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/aa9368fffe' },
-
   { slug: 'psv-cake',     title: 'Pistachio Strawberry Velvet Cake',     price: '$40',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/80731d53fc' },
   { slug: 'ginkgo-fairy',     title: 'Ginkgo Fairy Sylph',     price: '$35',   category: 'sylph',    kofiUrl: 'https://ko-fi.com/s/17677c8e4e' },
   { slug: 'amber-glow-butterfly',     title: 'Amber Glow Butterfly',     price: '$35',   category: 'tenshi',    kofiUrl: 'https://ko-fi.com/s/06bdce3346' },
