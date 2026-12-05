@@ -35,6 +35,9 @@ export const SHOP_CATEGORIES = [
 ];
 
 export const shopProducts = [
+  { slug: 'key-lime',     title: 'Key Lime Pie Slice',     price: '$35',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/eeb876a731' },
+  { slug: 'nautical-night',     title: 'Nautical Night Sylph',     price: '$30',   category: 'sylph',    kofiUrl: 'https://ko-fi.com/s/8395b52ad6' },
+
   { slug: 'silver-light',     title: 'Silver Light Lolita Griffon',     price: '$40',   category: 'griffon',    kofiUrl: 'https://ko-fi.com/s/cf55179e18' },
   { slug: 'strawb-cream',     title: 'Soft Strawberry Cream Leggie Lovely',     price: '$50',   category: 'lovely',    kofiUrl: 'https://ko-fi.com/s/1e6275e604' },
   { slug: 'carrot-cake',     title: 'Baby Bun Carrot Cake',     price: '$25',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/aa9368fffe' },
