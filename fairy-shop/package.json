@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "update-gallery": "node scripts/generateGalleryManifest.js",
     "compress-shop": "node scripts/compressShopImages.mjs",
+    "optimize-art": "node scripts/optimizeSiteArt.mjs",
     "deploy": "vite build && gh-pages -d dist"
   },
   "dependencies": {

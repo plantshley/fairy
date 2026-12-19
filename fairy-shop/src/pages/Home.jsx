@@ -9,24 +9,24 @@ import { getAssetPath } from '../utils/assetPath';
 const PUPPER_SIZE = 'w-20 h-20 sm:w-24 sm:h-24 md:w-36 md:h-36';
 
 const HEADER_ART = {
-  glitterGroovyRainbow: { left: { src: '/pupper1.png', alt: 'Pupper', size: PUPPER_SIZE }, right: { src: '/sparkle bun2.png', alt: 'Sparkle bunny' } },
-  celestialAngelicClouds: { left: { src: '/cutie-wizard1.png', alt: 'Cutie Wizard' } },
+  glitterGroovyRainbow: { left: { src: '/pupper1.webp', alt: 'Pupper', size: PUPPER_SIZE }, right: { src: '/sparkle bun2.webp', alt: 'Sparkle bunny' } },
+  celestialAngelicClouds: { left: { src: '/cutie-wizard1.webp', alt: 'Cutie Wizard' } },
   sweetCherryLove: {
-    left: { src: '/cutie-wizard1.png', alt: 'Cutie Wizard' },
-    right: { src: '/lil demon.png', alt: 'Lil demon' },
+    left: { src: '/cutie-wizard1.webp', alt: 'Cutie Wizard' },
+    right: { src: '/lil demon.webp', alt: 'Lil demon' },
   },
-  // crystalSeasideGarden: { right: { src: '/lil kitty1.png', alt: 'Lil kitty' } },
+  // crystalSeasideGarden: { right: { src: '/lil kitty1.webp', alt: 'Lil kitty' } },
   midnightVelvetMeadow: {
-    left: { src: '/lil spooky2.png', alt: 'Lil spooky' },
-    right: { src: '/sparkle bun2.png', alt: 'Sparkle bunny' },
+    left: { src: '/lil spooky2.webp', alt: 'Lil spooky' },
+    right: { src: '/sparkle bun2.webp', alt: 'Sparkle bunny' },
   },
 };
 
 const LEFT_SIZE = 'w-16 h-16 sm:w-20 sm:h-20 md:w-28 md:h-28';
 const RIGHT_SIZE = 'w-14 h-14 sm:w-16 sm:h-16 md:w-24 md:h-24';
 
-const DEFAULT_LEFT_ART = { src: '/cutie-wizard-star1.png', alt: 'Cutie Wizard Star' };
-const DEFAULT_RIGHT_ART = { src: '/sparkle-bun1.png', alt: 'Sparkle bunny' };
+const DEFAULT_LEFT_ART = { src: '/cutie-wizard-star1.webp', alt: 'Cutie Wizard Star' };
+const DEFAULT_RIGHT_ART = { src: '/sparkle-bun1.webp', alt: 'Sparkle bunny' };
 
 export const Home = ({ currentTheme }) => {
   const getThemeEmojis = () => {
@@ -83,7 +83,7 @@ export const Home = ({ currentTheme }) => {
             }}
           />
           <motion.img
-            src={getAssetPath('/scootaloo1.png')}
+            src={getAssetPath('/scootaloo1.webp')}
             alt="Scootaloo"
             className="w-16 h-16 sm:w-20 sm:h-20 md:w-28 md:h-28 object-contain"
             style={{ willChange: 'transform' }}

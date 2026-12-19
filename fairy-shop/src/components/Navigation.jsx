@@ -2,11 +2,11 @@ import { motion } from 'framer-motion';
 import { getAssetPath } from '../utils/assetPath';
 
 const tabs = [
-  { id: 'home', label: 'home', icon: getAssetPath('/house.png') },
-  { id: 'shop', label: 'shop', icon: getAssetPath('/rich.png') },
-  { id: 'links', label: 'links', icon: getAssetPath('/moon.png') },
-  { id: 'gallery', label: 'gallery', icon: getAssetPath('/rainbow.png') },
-  { id: 'build', label: 'build', icon: getAssetPath('/visualis.png') },
+  { id: 'home', label: 'home', icon: getAssetPath('/house.webp') },
+  { id: 'shop', label: 'shop', icon: getAssetPath('/rich.webp') },
+  { id: 'links', label: 'links', icon: getAssetPath('/moon.webp') },
+  { id: 'gallery', label: 'gallery', icon: getAssetPath('/rainbow.webp') },
+  { id: 'build', label: 'build', icon: getAssetPath('/visualis.webp') },
 ];
 
 export const Navigation = ({ activeTab, onTabChange, currentTheme }) => {

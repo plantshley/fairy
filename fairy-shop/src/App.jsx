@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AnimatedBackground } from './components/AnimatedBackground';
@@ -10,18 +10,21 @@ import { CursorSparkles } from './components/CursorSparkles';
 import { ThemeCursor } from './components/ThemeCursor';
 import BackgroundMusic from './components/BackgroundMusic';
 import { Home } from './pages/Home';
-import { Shop } from './pages/Shop';
-import { Links } from './pages/Links';
-import { Gallery } from './pages/Gallery';
-import { BuildYourOwn } from './pages/BuildYourOwn';
-import { BuildYourOwnV2 } from './pages/BuildYourOwnV2';
 import { PixelHome } from './pages/pixel/PixelHome';
-import { PixelShop } from './pages/pixel/PixelShop';
-import { PixelLinks } from './pages/pixel/PixelLinks';
-import { PixelGallery } from './pages/pixel/PixelGallery';
 import { themes, applyTheme } from './themes';
 import { trackPageView, trackTiming } from './utils/analytics';
 import { useAccessibilitySettings } from './hooks/useAccessibilitySettings';
+
+// Landing pages load eagerly; the rest are split into their own chunks so a
+// home-page visit doesn't download Konva, tsparticles, or the color picker.
+// Pages are named exports, so each import is mapped onto `default` for lazy().
+const Shop = lazy(() => import('./pages/Shop').then((m) => ({ default: m.Shop })));
+const Links = lazy(() => import('./pages/Links').then((m) => ({ default: m.Links })));
+const Gallery = lazy(() => import('./pages/Gallery').then((m) => ({ default: m.Gallery })));
+const BuildYourOwnV2 = lazy(() => import('./pages/BuildYourOwnV2').then((m) => ({ default: m.BuildYourOwnV2 })));
+const PixelShop = lazy(() => import('./pages/pixel/PixelShop').then((m) => ({ default: m.PixelShop })));
+const PixelLinks = lazy(() => import('./pages/pixel/PixelLinks').then((m) => ({ default: m.PixelLinks })));
+const PixelGallery = lazy(() => import('./pages/pixel/PixelGallery').then((m) => ({ default: m.PixelGallery })));
 
 function App() {
   const location = useLocation();
@@ -131,14 +134,19 @@ function App() {
       {!pixel && <Navigation activeTab={activeTab} onTabChange={setActiveTab} currentTheme={currentTheme} />}
 
       <main className={`min-h-dvh ${pixel ? 'w-full' : `${activeTab === 'build' ? '' : 'lg:ml-20'} flex items-center justify-center`}`}>
+        {/* The key sits on Suspense (AnimatePresence's direct child) so the exit
+            animation still runs; Suspense is inside so a loading page doesn't
+            blank the page that is animating out. */}
         <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
+          <Suspense key={location.pathname} fallback={null}>
+          <Routes location={location}>
             <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={setCurrentTheme} /> : <Home currentTheme={currentTheme} />} />
             <Route path="/shop" element={pixel ? <PixelShop {...pixelPageProps} /> : <Shop currentTheme={currentTheme} reduceMotion={a11y.reduceMotion} />} />
             <Route path="/links" element={pixel ? <PixelLinks {...pixelPageProps} /> : <Links currentTheme={currentTheme} />} />
             <Route path="/gallery" element={pixel ? <PixelGallery {...pixelPageProps} /> : <Gallery currentTheme={currentTheme} />} />
             <Route path="/build" element={<BuildYourOwnV2 currentTheme={currentTheme} activeTab={activeTab} onTabChange={setActiveTab} onOpenAccessibility={openAccessibility} />} />
           </Routes>
+          </Suspense>
         </AnimatePresence>
       </main>
 

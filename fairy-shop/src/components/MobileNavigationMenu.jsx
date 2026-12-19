@@ -4,11 +4,11 @@ import { getAssetPath } from '../utils/assetPath';
 import { useBackgroundMusic } from '../hooks/useBackgroundMusic';
 
 const tabs = [
-  { id: 'home', label: 'home', icon: getAssetPath('/house.png') },
-  { id: 'shop', label: 'shop', icon: getAssetPath('/rich.png') },
-  { id: 'links', label: 'links', icon: getAssetPath('/moon.png') },
-  { id: 'gallery', label: 'gallery', icon: getAssetPath('/rainbow.png') },
-  { id: 'build', label: 'build', icon: getAssetPath('/visualis.png') },
+  { id: 'home', label: 'home', icon: getAssetPath('/house.webp') },
+  { id: 'shop', label: 'shop', icon: getAssetPath('/rich.webp') },
+  { id: 'links', label: 'links', icon: getAssetPath('/moon.webp') },
+  { id: 'gallery', label: 'gallery', icon: getAssetPath('/rainbow.webp') },
+  { id: 'build', label: 'build', icon: getAssetPath('/visualis.webp') },
 ];
 
 export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onOpenAccessibility }) => {
@@ -31,7 +31,7 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
         style={{ background: 'transparent' }}
       >
         <img
-          src={getAssetPath('/house.png')}
+          src={getAssetPath('/house.webp')}
           alt=""
           aria-hidden="true"
           className="w-full h-full object-contain"
@@ -117,7 +117,7 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
                       whileTap={{ scale: 0.95 }}
                     >
                       <img
-                        src={getAssetPath('/icons/acc-icon.png')}
+                        src={getAssetPath('/icons/acc-icon.webp')}
                         alt=""
                         className="w-5 h-5 object-contain"
                       />

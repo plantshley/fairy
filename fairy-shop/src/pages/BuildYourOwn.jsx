@@ -670,7 +670,7 @@ export const BuildYourOwn = ({ currentTheme }) => {
   // Ref to track touch/mouse down position to distinguish tap from scroll
   const mouseDownPos = useRef(null);
   const [trashImage] = useImage(getAssetPath('/trash.png'));
-  const [visualisImage] = useImage(getAssetPath('/visualis.png'));
+  const [visualisImage] = useImage(getAssetPath('/visualis.webp'));
   const [undoImage] = useImage(getAssetPath('/icons/refresh-data.png'));
 
   // Get current font from CSS variable - recompute when body class changes
@@ -2606,7 +2606,7 @@ export const BuildYourOwn = ({ currentTheme }) => {
               <div className="text-center">
                 {visualisImage && (
                   <img
-                    src={getAssetPath('/visualis.png')}
+                    src={getAssetPath('/visualis.webp')}
                     alt="Palette"
                     className="w-24 h-24 mb-4 opacity-30 mx-auto"
                   />

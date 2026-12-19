@@ -136,7 +136,7 @@ export const AccessibilityMenu = ({
           aria-label="Accessibility settings"
           aria-expanded={isOpen}
         >
-          <img src={getAssetPath('/icons/acc-icon.png')} alt="" className="w-7 h-7 object-contain" />
+          <img src={getAssetPath('/icons/acc-icon.webp')} alt="" className="w-7 h-7 object-contain" />
         </motion.button>
       )}
 
@@ -152,7 +152,7 @@ export const AccessibilityMenu = ({
           aria-label="Accessibility settings"
           aria-expanded={isOpen}
         >
-          <img src={getAssetPath('/icons/acc-icon.png')} alt="" className="w-6 h-6 object-contain" />
+          <img src={getAssetPath('/icons/acc-icon.webp')} alt="" className="w-6 h-6 object-contain" />
         </motion.button>
       )}
 

@@ -20,13 +20,13 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
   // Preload all creature images on mount
   useEffect(() => {
     const imagesToPreload = [
-      getAssetPath('/heart-bright1.png'),
-      getAssetPath('/disco-fever-griffon.png'),
-      getAssetPath('/moon-custom1.png'),
-      getAssetPath('/glacial-seas-dolphin1.png'),
-      getAssetPath('/homura1.png'),
-      getAssetPath('/marcie1.png'),
-      getAssetPath('/rarity1.png'),
+      getAssetPath('/heart-bright1.webp'),
+      getAssetPath('/disco-fever-griffon.webp'),
+      getAssetPath('/moon-custom1.webp'),
+      getAssetPath('/glacial-seas-dolphin1.webp'),
+      getAssetPath('/homura1.webp'),
+      getAssetPath('/marcie1.webp'),
+      getAssetPath('/rarity1.webp'),
     ];
 
     imagesToPreload.forEach((src) => {
@@ -38,21 +38,21 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
   const getModalCreature = () => {
     switch (currentTheme?.id) {
       case 'twinkleFairyDream':
-        return getAssetPath('/heart-bright1.png');
+        return getAssetPath('/heart-bright1.webp');
       case 'glitterGroovyRainbow':
-        return getAssetPath('/disco-fever-griffon.png');
+        return getAssetPath('/disco-fever-griffon.webp');
       case 'celestialAngelicClouds':
-        return getAssetPath('/moon-custom1.png');
+        return getAssetPath('/moon-custom1.webp');
       case 'crystalSeasideGarden':
-        return getAssetPath('/glacial-seas-dolphin1.png');
+        return getAssetPath('/glacial-seas-dolphin1.webp');
       case 'midnightVelvetMeadow':
-        return getAssetPath('/homura1.png');
+        return getAssetPath('/homura1.webp');
       case 'sweetCherryLove':
-        return getAssetPath('/marcie1.png');
+        return getAssetPath('/marcie1.webp');
       case 'pixelPegasusOasis':
-        return getAssetPath('/rarity1.png');
+        return getAssetPath('/rarity1.webp');
       default:
-        return getAssetPath('/heart-bright1.png');
+        return getAssetPath('/heart-bright1.webp');
     }
   };
 
