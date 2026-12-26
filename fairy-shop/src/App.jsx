@@ -20,10 +20,12 @@ import { useAccessibilitySettings } from './hooks/useAccessibilitySettings';
 // Pages are named exports, so each import is mapped onto `default` for lazy().
 const Shop = lazy(() => import('./pages/Shop').then((m) => ({ default: m.Shop })));
 const Links = lazy(() => import('./pages/Links').then((m) => ({ default: m.Links })));
+const Customs = lazy(() => import('./pages/Customs').then((m) => ({ default: m.Customs })));
 const Gallery = lazy(() => import('./pages/Gallery').then((m) => ({ default: m.Gallery })));
 const BuildYourOwnV2 = lazy(() => import('./pages/BuildYourOwnV2').then((m) => ({ default: m.BuildYourOwnV2 })));
 const PixelShop = lazy(() => import('./pages/pixel/PixelShop').then((m) => ({ default: m.PixelShop })));
 const PixelLinks = lazy(() => import('./pages/pixel/PixelLinks').then((m) => ({ default: m.PixelLinks })));
+const PixelCustoms = lazy(() => import('./pages/pixel/PixelCustoms').then((m) => ({ default: m.PixelCustoms })));
 const PixelGallery = lazy(() => import('./pages/pixel/PixelGallery').then((m) => ({ default: m.PixelGallery })));
 
 function App() {
@@ -37,8 +39,11 @@ function App() {
     '/links': 'links',
     '/gallery': 'gallery',
     '/build': 'build',
+    '/customs': 'customs',
   };
   const activeTab = pathToTab[location.pathname] || 'home';
+  // The customs form has no tab of its own; it opens from Links.
+  const navTab = activeTab === 'customs' ? 'links' : activeTab;
 
   // Navigation function that updates the URL
   const setActiveTab = (tab) => {
@@ -48,6 +53,7 @@ function App() {
       'links': '/links',
       'gallery': '/gallery',
       'build': '/build',
+      'customs': '/customs',
     };
     navigate(tabToPath[tab] || '/');
   };
@@ -112,7 +118,7 @@ function App() {
   const openAccessibility = () => setA11yMenuOpen(true);
   const pixelPageProps = {
     currentTheme,
-    activeTab,
+    activeTab: navTab,
     onTabChange: setActiveTab,
     onOpenAccessibility: openAccessibility,
   };
@@ -131,7 +137,7 @@ function App() {
         <ThemeCursor currentTheme={currentTheme} />
       )}
 
-      {!pixel && <Navigation activeTab={activeTab} onTabChange={setActiveTab} currentTheme={currentTheme} />}
+      {!pixel && <Navigation activeTab={navTab} onTabChange={setActiveTab} currentTheme={currentTheme} />}
 
       <main className={`min-h-dvh ${pixel ? 'w-full' : `${activeTab === 'build' ? '' : 'lg:ml-20'} flex items-center justify-center`}`}>
         {/* The key sits on Suspense (AnimatePresence's direct child) so the exit
@@ -143,6 +149,7 @@ function App() {
             <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={setCurrentTheme} /> : <Home currentTheme={currentTheme} />} />
             <Route path="/shop" element={pixel ? <PixelShop {...pixelPageProps} /> : <Shop currentTheme={currentTheme} reduceMotion={a11y.reduceMotion} />} />
             <Route path="/links" element={pixel ? <PixelLinks {...pixelPageProps} /> : <Links currentTheme={currentTheme} />} />
+            <Route path="/customs" element={pixel ? <PixelCustoms {...pixelPageProps} /> : <Customs currentTheme={currentTheme} onTabChange={setActiveTab} />} />
             <Route path="/gallery" element={pixel ? <PixelGallery {...pixelPageProps} /> : <Gallery currentTheme={currentTheme} />} />
             <Route path="/build" element={<BuildYourOwnV2 currentTheme={currentTheme} activeTab={activeTab} onTabChange={setActiveTab} onOpenAccessibility={openAccessibility} />} />
           </Routes>

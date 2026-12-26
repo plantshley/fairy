@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 export const MobileQuickActions = ({
   onExport,
   onSave,
+  onRequest,
+  onContest,
   onUndo,
   onRedo,
   onClear,
@@ -15,6 +17,9 @@ export const MobileQuickActions = ({
   const actions = [
     { id: 'export', icon: '📥', label: 'Export', onClick: onExport },
     { id: 'save', icon: '💾', label: 'Save', onClick: onSave },
+    { id: 'request', icon: '💐', label: 'Request', onClick: onRequest },
+    // Only passed while the contest is open.
+    ...(onContest ? [{ id: 'contest', icon: '🏆', label: 'Contest', onClick: onContest }] : []),
     { id: 'undo', icon: '↩️', label: 'Undo', onClick: onUndo, disabled: !canUndo },
     { id: 'redo', icon: '↪️', label: 'Redo', onClick: onRedo, disabled: !canRedo },
     { id: 'clear', icon: '🗑️', label: 'Clear', onClick: onClear },

@@ -1,7 +1,10 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HoverSparkles } from './HoverSparkles';
 import { trackEvent } from '../utils/analytics';
+
+const MotionLink = motion.create(Link);
 
 export const LinkCard = ({ link, index, currentTheme, className = '', allowSubtitleWrap = false }) => {
   const [isHovering, setIsHovering] = useState(false);
@@ -14,16 +17,16 @@ export const LinkCard = ({ link, index, currentTheme, className = '', allowSubti
     return baseClass;
   };
 
+  const CardLink = link.to ? MotionLink : motion.a;
+  const linkProps = link.to ? { to: link.to } : { href: link.url, target: '_blank', rel: 'noopener noreferrer' };
+
   return (
-    <motion.a
-      key={link.url}
-      href={link.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <CardLink
+      {...linkProps}
       onClick={() => {
         trackEvent(link.trackEvent || 'social_link_clicked', {
           link_label: link.label,
-          link_url: link.url,
+          link_url: link.url ?? link.to,
           link_platform: link.label.toLowerCase().replace(/ /g, '_'),
         });
       }}
@@ -34,7 +37,7 @@ export const LinkCard = ({ link, index, currentTheme, className = '', allowSubti
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
     >
-      <HoverSparkles currentTheme={currentTheme} index={index} isHovering={isHovering} idKey={link.url} />
+      <HoverSparkles currentTheme={currentTheme} index={index} isHovering={isHovering} idKey={link.url ?? link.to} />
 
       <motion.div
         className={`link-card relative p-3 ${allowSubtitleWrap ? 'min-h-[6rem]' : 'h-24'} w-full${currentTheme?.id === 'midnightVelvetMeadow' ? ' midnight-theme' : ''}`}
@@ -79,6 +82,6 @@ export const LinkCard = ({ link, index, currentTheme, className = '', allowSubti
           </div>
         </div>
       </motion.div>
-    </motion.a>
+    </CardLink>
   );
 };

@@ -1,0 +1,135 @@
+/* Customs form (/customs) and contest dialog (/build). Colors come from the theme
+   variables, so high contrast and readable fonts work without extra rules, apart
+   from the surfaces set below. Selectors are nested under .cform to beat the
+   @tailwindcss/forms base styles. */
+.cform,
+.cform-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.cform {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  --cform-surface: rgba(255, 255, 255, 0.85);
+  --cform-error: #b00020;
+  --cform-radius: 0.9rem;
+}
+.theme-dark .cform {
+  --cform-surface: rgba(20, 5, 28, 0.75);
+  --cform-error: #ffb3c1;
+}
+.high-contrast .cform { --cform-surface: #ffffff; }
+.high-contrast.theme-dark .cform { --cform-surface: #000000; }
+
+.cform fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cform-field { display: flex; flex-direction: column; gap: 0.4rem; }
+.cform-label { display: block; font-weight: 600; }
+.cform legend.cform-label { margin-bottom: 0.4rem; }
+.cform-hint { margin: 0; font-size: 0.8rem; line-height: 1.5; color: var(--text-secondary); }
+.cform-error { margin: 0; font-size: 0.85rem; line-height: 1.5; font-weight: 600; color: var(--cform-error); }
+.cform-required { color: var(--cform-error); }
+
+.cform .cform-input {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--accent-secondary);
+  border-radius: var(--cform-radius);
+  background-color: var(--cform-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  /* 16px stops iOS from zooming in when a field is focused. */
+  font-size: 1rem;
+}
+.cform .cform-input::placeholder { color: var(--text-secondary); opacity: 0.7; }
+.cform select.cform-input option { background: #ffffff; color: #2a1035; }
+.cform .cform-input[aria-invalid='true'] { border-color: var(--cform-error); }
+.cform .cform-input:focus-visible,
+.cform input:focus-visible,
+.cform button:focus-visible,
+.cform a:focus-visible,
+.cform-file:focus-visible + span {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.cform-examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.cform-examples img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--cform-radius); }
+
+.cform-tiles { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.cform-tile { position: relative; width: 6.5rem; height: 6.5rem; flex-shrink: 0; }
+.cform-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #ffffff;
+  border: 2px solid var(--accent-secondary);
+  border-radius: var(--cform-radius);
+}
+.cform .cform-tile-remove {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: #4a1a52;
+  color: #ffffff;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.cform-design { display: flex; align-items: center; gap: 1rem; }
+.cform .cform-link { color: var(--text-primary); font-weight: 600; text-decoration: underline; }
+.cform a { color: inherit; text-decoration: underline; }
+
+.cform-upload { position: relative; display: block; cursor: pointer; }
+.cform-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cform-upload span {
+  display: block;
+  padding: 0.9rem;
+  text-align: center;
+  font-weight: 600;
+  border: 2px dashed var(--accent-secondary);
+  border-radius: var(--cform-radius);
+  background-color: var(--cform-surface);
+}
+
+.cform-choices { display: flex; gap: 1.5rem; }
+.cform-choice { display: flex; align-items: flex-start; gap: 0.6rem; line-height: 1.4; cursor: pointer; }
+.cform .cform-choice input { margin-top: 0.15rem; flex-shrink: 0; color: #a0389b; }
+
+.cform .cform-submit {
+  padding: 0.8rem 1.5rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  /* Fixed colors: white text on the theme accents is too faint in light themes. */
+  background: linear-gradient(135deg, #b0308a, #7a35c9);
+  color: #ffffff;
+  transition: transform 0.2s ease-out;
+}
+.cform .cform-submit:hover:not(:disabled) { transform: scale(1.02); }
+.cform button:disabled { opacity: 0.6; cursor: default; }
+
+.cform-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.cform-thanks { text-align: center; }
+.cform-thanks h2 { font-size: 1.5rem; font-weight: 700; outline: none; }
+.cform-thanks p { margin: 0; }
+
+.cform-rules { margin: 0; padding-left: 1.2rem; list-style: disc; font-size: 0.8rem; line-height: 1.5; }
+.cform-rules li + li { margin-top: 0.35rem; }
+
+/* Pixel theme: square corners and pixel type, except where people read or type. */
+.theme-pixel .cform { --cform-radius: 0; --cform-surface: #ffffff; color: var(--d-plum); }
+.theme-pixel .cform-label { font-family: var(--font-pixel); font-size: 0.8rem; }
+.theme-pixel .cform .cform-input,
+.theme-pixel .cform-tile img,
+.theme-pixel .cform-upload span { border-color: var(--d-plum); }
+.theme-pixel .cform .cform-input[aria-invalid='true'] { border-color: var(--cform-error); }
+.theme-pixel .cform .cform-submit,
+.theme-pixel .cform-upload span { font-family: var(--font-pixel); font-size: 0.85rem; border-radius: 0; }
+.theme-pixel .cform .cform-submit { box-shadow: 3px 3px 0 0 var(--d-plum); }
+.theme-pixel .cform .cform-tile-remove { border-radius: 0; }

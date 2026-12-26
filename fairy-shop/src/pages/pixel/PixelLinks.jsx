@@ -1,6 +1,7 @@
 // Pixel-theme Links page. Reuses the shared links list (src/linksData.js) so it
 // stays in sync with the standard Links page; only the chrome differs.
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { NavBar, Divider } from '../../components/pixel/PixelKit';
 import { pixelPageTransition, pixelItem, pixelTitle, pixelCell } from '../../components/pixel/pageTransition';
 import { px } from '../../components/pixel/asset';
@@ -9,6 +10,7 @@ import { links } from '../../linksData';
 import '../../components/pixel/pixelCanvas';
 
 const ACCENT = 'var(--d-plum)';
+const MotionLink = motion.create(Link);
 
 // Warm palette (oranges / yellows / warm purples / pinks — no blues), cycled
 // across the cards so brand-blue links (Venmo, PayPal, Behance) read warm here.
@@ -61,13 +63,13 @@ export function PixelLinks({ activeTab, onTabChange, onOpenAccessibility }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr gap-5 sm:gap-6 max-w-6xl mx-auto">
           {links.map((link, i) => {
             const warm = WARM[i % WARM.length];
+            const CardLink = link.to ? MotionLink : motion.a;
+            const linkProps = link.to ? { to: link.to } : { href: link.url, target: '_blank', rel: 'noopener noreferrer' };
             return (
-              <motion.a
-                key={link.url + link.label}
+              <CardLink
+                key={(link.url ?? link.to) + link.label}
                 {...pixelCell(i, 0.18, 0.05)}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...linkProps}
                 className="relative flex flex-col no-underline h-full overflow-hidden"
                 style={{
                   background: 'rgba(255,255,255,0.94)',
@@ -115,7 +117,7 @@ export function PixelLinks({ activeTab, onTabChange, onOpenAccessibility }) {
                   </div>
                   <span className="font-pixel" style={{ fontSize: 14, color: 'var(--d-pink-3)' }}>→</span>
                 </div>
-              </motion.a>
+              </CardLink>
             );
           })}
         </div>

@@ -22,7 +22,7 @@ There is no test runner configured.
 ## Architecture
 
 ### Routing & shell
-[src/App.jsx](fairy-shop/src/App.jsx) is the single shell. It uses `react-router-dom` with a hardcoded `pathToTab` / `tabToPath` map (`/`, `/shop`, `/links`, `/gallery`, `/build`) — when adding a route you must update **both** maps and the `<Routes>` block, or `activeTab` will fall back to `home`. Page transitions are wrapped in `framer-motion`'s `AnimatePresence` keyed by `location.pathname`.
+[src/App.jsx](fairy-shop/src/App.jsx) is the single shell. It uses `react-router-dom` with a hardcoded `pathToTab` / `tabToPath` map (`/`, `/shop`, `/links`, `/gallery`, `/build`, `/customs`) — when adding a route you must update **both** maps and the `<Routes>` block, or `activeTab` will fall back to `home`. Page transitions are wrapped in `framer-motion`'s `AnimatePresence` keyed by `location.pathname`.
 
 The build page renders `BuildYourOwnV2` (not `BuildYourOwn` — V1 is kept around but unrouted). The build page suppresses `CursorSparkles` and is the only page that mounts `MobileNavigationMenu`.
 
@@ -45,6 +45,13 @@ Note the category-name mismatch: [src/galleryData.js](fairy-shop/src/galleryData
 
 ### Build-Your-Own designer
 [src/pages/BuildYourOwnV2.jsx](fairy-shop/src/pages/BuildYourOwnV2.jsx) (~3k lines) is the plushie designer. It uses `react-konva` (`Stage` / `Layer` / `KonvaImage` / `Transformer`) with SVG body+part assets loaded from `public/build-svgs/` via `useImage`. Mobile UI is split out under [src/components/mobile/](fairy-shop/src/components/mobile/) (bottom sheet + per-tab content). Convention for part assets: previews use the v1 SVG, canvas uses the `*2.svg` variant — don't unify these without checking which the part picker vs. the canvas expects.
+
+### Customs form and design contest
+`/customs` opens from the Customs Form card on the Links page and has no nav tab; `App.jsx` highlights Links while it's open. [useCustomsForm.js](fairy-shop/src/hooks/useCustomsForm.js) holds the logic for both the standard and pixel pages. The Build page passes a finished creature to it in memory through [customsHandoff.js](fairy-shop/src/utils/customsHandoff.js).
+
+The backend is Google Apps Script: [apps-script/Code.gs](fairy-shop/apps-script/Code.gs) is the source, pasted into the script editor by hand (steps in the README there). Dropdown values and limits exist in both `Code.gs` and [customsConfig.js](fairy-shop/src/customsConfig.js), so change them together. Set `VITE_CUSTOMS_ENDPOINT` to use a test backend.
+
+The contest on the Build page opens and closes from the Settings tab of the Google Sheet. `CONTEST_ENABLED` in [contestConfig.js](fairy-shop/src/contestConfig.js) stops the site from checking at all.
 
 ### Analytics
 GA4 is loaded inline in `index.html`; [src/utils/analytics.js](fairy-shop/src/utils/analytics.js) wraps `gtag` with `trackEvent`/`trackPageView`/`trackTiming` (no-ops if `gtag` is missing). `App.jsx` already tracks page views, page time, and session duration — don't re-instrument those.

@@ -19,6 +19,12 @@ import { BodyPartsTabContent } from '../components/mobile/BodyPartsTabContent';
 import { ColorsTabContent } from '../components/mobile/ColorsTabContent';
 import { EditTabContent } from '../components/mobile/EditTabContent';
 import { ExportOptions } from '../components/ExportOptions';
+import { ContestEntryModal } from '../components/ContestEntryModal';
+import { CONTEST_ENABLED } from '../contestConfig';
+import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
+import { fetchOpenContest } from '../utils/customsApi';
+import { setPendingDesign } from '../utils/customsHandoff';
+import { canvasToBlob } from '../utils/shrinkImage';
 
 // Body types with SVG files (using versions with "2" in filename for canvas)
 const bodyTypes = [
@@ -941,6 +947,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // they start on and are clipped to its shape. See the attached-drawing helpers above.
   const [stayInside, setStayInside] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  // { open, closes } while the design contest is running, otherwise null.
+  const [contest, setContest] = useState(null);
+  // { blob, url } of the design being entered while the contest dialog is open.
+  const [contestDesign, setContestDesign] = useState(null);
   // id ('body' or object id) -> target descriptor, kept current by BodyImage
   // and DraggableImage. A ref because it is only read inside event handlers.
   const attachTargetsRef = useRef(new Map());
@@ -1030,6 +1040,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (!CONTEST_ENABLED) return;
+    let cancelled = false;
+    fetchOpenContest().then((open) => {
+      if (!cancelled) setContest(open);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   // Load saved state from localStorage on mount
   useEffect(() => {
     try {
@@ -1084,8 +1103,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (!freeDrawMode) currentDrawGroupRef.current = null;
   }, [freeDrawMode]);
 
-  // Save state to localStorage
-  const handleSaveDesign = () => {
+  // Save state to localStorage. Returns whether it worked.
+  const persistDesign = () => {
     try {
       const state = {
         selectedBody,
@@ -1101,19 +1120,27 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         timestamp: Date.now(),
       };
       localStorage.setItem('fairyBuilderState', JSON.stringify(state));
-
-      // Track creature save
-      trackEvent('creature_saved', {
-        object_count: placedObjects.length,
-        has_body: !!selectedBody,
-        has_drawing: lines.length > 0,
-      });
-
-      alert('Design saved! ✨');
+      return true;
     } catch (e) {
       console.error('Failed to save state:', e);
-      alert('Failed to save design. Please try again.');
+      return false;
     }
+  };
+
+  const handleSaveDesign = () => {
+    if (!persistDesign()) {
+      alert('Failed to save design. Please try again.');
+      return;
+    }
+
+    // Track creature save
+    trackEvent('creature_saved', {
+      object_count: placedObjects.length,
+      has_body: !!selectedBody,
+      has_drawing: lines.length > 0,
+    });
+
+    alert('Design saved! ✨');
   };
 
 
@@ -1552,15 +1579,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // Handle spacebar for panning
   useEffect(() => {
+    // Space pans the canvas, except in a dialog, where people type and press buttons.
+    const inDialog = (e) => !!e.target.closest?.('[role="dialog"]');
+
     const handleKeyDown = (e) => {
-      if (e.code === 'Space' && !e.repeat) {
+      if (e.code === 'Space' && !e.repeat && !inDialog(e)) {
         e.preventDefault();
         setSpacePressed(true);
       }
     };
 
     const handleKeyUp = (e) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && !inDialog(e)) {
         e.preventDefault();
         setSpacePressed(false);
         setIsPanning(false);
@@ -2119,18 +2149,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     else attachedLinesByTarget.set(line.attachedTo, [line]);
   }
 
+  // Draws the creature, cropped to its edges, without the on-canvas controls.
+  // Null when there is nothing to draw.
   // background: 'transparent' | 'white' | 'black'
-  const handleExport = (background = 'transparent') => {
-    setExportMenuOpen(false);
-
-    // Track export event
-    trackEvent('creature_exported', {
-      object_count: placedObjects.length,
-      has_drawing: lines.length > 0,
-      has_body: !!selectedBody,
-      background,
-    });
-
+  const renderCreatureCanvas = (background, maxEdge = 8000) => {
     // The number of layers is dynamic: every drawing group renders in its own
     // Konva Layer, so we can't hardcode the UI layer's index. The UI controls
     // layer is always rendered LAST, so target it by position and treat every
@@ -2141,13 +2163,24 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const allLayers = stage.getLayers();
     const uiLayer = allLayers[allLayers.length - 1]; // UI controls - hidden during export
     const contentLayers = allLayers.slice(0, -1);
+    // The selected object's handles live in its content layer. Hide them before
+    // measuring, so they aren't drawn and don't widen the crop.
+    const handles = stage.find('Transformer');
+    const setControlsVisible = (visible) => {
+      uiLayer?.visible(visible);
+      handles.forEach(node => node.visible(visible));
+    };
+    setControlsVisible(false);
 
     // Get bounds of every content layer; ignore any with no drawn content.
     const boxes = contentLayers
       .map(layer => layer.getClientRect({ skipTransform: false }))
       .filter(box => box.width > 0 && box.height > 0);
 
-    if (boxes.length === 0) return; // Nothing to export
+    if (boxes.length === 0) { // Nothing to export
+      setControlsVisible(true);
+      return null;
+    }
 
     // Merge only the non-empty bounding boxes
     const x = Math.min(...boxes.map(box => box.x));
@@ -2168,14 +2201,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const exportX = x - padding;
     const exportY = y - padding;
 
-    // Hide UI layer before export
-    if (uiLayer) {
-      uiLayer.hide();
-    }
-
     // 3x resolution for crisp, high-quality export, reduced when zoomed in
-    // far enough that the canvas would pass browser size limits.
-    const pixelRatio = Math.min(3, 8000 / Math.max(exportWidth, exportHeight));
+    // far enough that the canvas would pass maxEdge (8000 is a browser size limit).
+    const pixelRatio = Math.min(3, maxEdge / Math.max(exportWidth, exportHeight));
 
     // Render with tight crop around actual content
     let content;
@@ -2188,10 +2216,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         height: exportHeight,
       });
     } finally {
-      // Show UI layer again after export
-      if (uiLayer) {
-        uiLayer.show();
-      }
+      setControlsVisible(true);
     }
 
     let output = content;
@@ -2204,6 +2229,22 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       ctx.fillRect(0, 0, output.width, output.height);
       ctx.drawImage(content, 0, 0);
     }
+    return output;
+  };
+
+  const handleExport = (background = 'transparent') => {
+    setExportMenuOpen(false);
+
+    // Track export event
+    trackEvent('creature_exported', {
+      object_count: placedObjects.length,
+      has_drawing: lines.length > 0,
+      has_body: !!selectedBody,
+      background,
+    });
+
+    const output = renderCreatureCanvas(background);
+    if (!output) return;
     const uri = output.toDataURL('image/png'); // PNG for lossless quality
 
     const link = document.createElement('a');
@@ -2212,6 +2253,41 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // PNG of the creature for sending, or null (after telling the user why).
+  const captureCreature = async (background) => {
+    const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
+    try {
+      const canvas = isEmpty ? null : renderCreatureCanvas(background, IMAGE_MAX_EDGE);
+      if (canvas) return await canvasToBlob(canvas, 'image/png');
+      alert('Your canvas is empty. Add something to your creature first.');
+    } catch (e) {
+      console.error('Failed to capture creature:', e);
+      alert('Your creature image could not be created. Please try again.');
+    }
+    return null;
+  };
+
+  // Opens the customs form with this creature attached.
+  const handleRequestCreature = async () => {
+    const blob = await captureCreature('white');
+    if (!blob) return;
+    // Leaving this page clears the canvas, so save the design first.
+    if (!persistDesign() && !window.confirm('Your design could not be saved, so you won’t be able to edit it after leaving this page. Continue?')) return;
+    setPendingDesign({ blob, bodyShape: bodyShapeForBuilderId(selectedBody?.id) });
+    trackEvent('creature_requested', { body_type: selectedBody?.id ?? 'none' });
+    onTabChange('customs');
+  };
+
+  const handleEnterContest = async () => {
+    const blob = await captureCreature('transparent');
+    if (blob) setContestDesign({ blob, url: URL.createObjectURL(blob) });
+  };
+
+  const closeContest = () => {
+    if (contestDesign) URL.revokeObjectURL(contestDesign.url);
+    setContestDesign(null);
   };
 
   return (
@@ -2257,6 +2333,25 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         <p className={`text-center mb-2 sm:mb-4 text-sm sm:text-base md:text-lg lg:text-xl tracking-wider px-4 ${pixel ? 'font-pixel' : 'font-bonbon'}`} style={{ color: 'var(--text-primary)' }}>
           ⋆｡°✩ build your own kirametki creature ✩°｡⋆
         </p>
+      )}
+
+      {contest && (
+        <div
+          className={`backdrop-blur-md relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl text-center text-xs sm:text-sm ${isMobileLayout ? 'mb-1 py-1.5 pl-14 pr-3' : 'mb-3 py-2 px-4'}`}
+          style={{
+            color: 'var(--text-primary)',
+            backgroundColor: currentTheme?.isDark ? 'rgba(42, 16, 53, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+          }}
+        >
+          {/* The theme creature overlaps the left edge on phones, hence the padding and shorter text. */}
+          <span>
+            🏆 {isMobileLayout ? 'Open' : 'Design contest open'}
+            {contest.closes && ` until ${new Date(contest.closes).toLocaleString(undefined, {
+              month: 'short', day: 'numeric', ...(!isMobileLayout && { hour: 'numeric', minute: '2-digit' }),
+            })}`}
+          </span>
+          <button type="button" className="font-bold underline" onClick={handleEnterContest}>Enter design contest</button>
+        </div>
       )}
 
       <div className="flex flex-col landscape:flex-row lg:flex-row landscape:items-stretch lg:items-stretch gap-4 w-full max-w-7xl flex-1 min-h-0">
@@ -2700,6 +2795,16 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               💾 Export Image
             </button>
             {exportMenuOpen && !isMobileLayout && <ExportOptions onExport={handleExport} />}
+            <button
+              className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
+              style={{
+                background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
+                color: 'white',
+              }}
+              onClick={handleRequestCreature}
+            >
+              💐 Request this creature
+            </button>
             <button
               className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
               style={{
@@ -3598,6 +3703,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           <MobileQuickActions
             onExport={() => setExportMenuOpen(true)}
             onSave={handleSaveDesign}
+            onRequest={handleRequestCreature}
+            onContest={contest ? handleEnterContest : undefined}
             onUndo={handleUndo}
             onRedo={handleRedo}
             onClear={handleClear}
@@ -3698,6 +3805,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           onClose={() => setExportMenuOpen(false)}
         />
       )}
+
+      {contestDesign && <ContestEntryModal design={contestDesign} theme={currentTheme} onClose={closeContest} />}
     </motion.div>
   );
 };

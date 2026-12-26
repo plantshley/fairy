@@ -31,7 +31,7 @@ export const Links = ({ currentTheme }) => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl w-full">
         {links.map((link, index) => (
-          <LinkCard key={link.url} link={link} index={index} currentTheme={currentTheme} />
+          <LinkCard key={link.url ?? link.to} link={link} index={index} currentTheme={currentTheme} />
         ))}
       </div>
 
