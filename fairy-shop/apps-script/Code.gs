@@ -284,12 +284,13 @@ function sendConfirmation_(to) {
     name: 'kirametki',
     subject: 'I got your customs request!',
     body: [
-      'Thank you for your customs request!',
+      '💖🌷Thank you for your customs request ~ 🌷💖',
       '',
       'After I review and accept your submission, I will contact you with design sketches and a price estimate (^_^)',
-      'Look out for a DM from @kirametki on Instagram or an email from me.',
+      'Look out for a DM from @kirametki on Instagram or an email from me 💕',
       '',
-      "If you didn't send a request, you can ignore this email.",
+      "♡ Please don't reply to this email ♡",
+      "If you didn't send a request, you can ignore this email :3",
     ].join('\n'),
   });
 }

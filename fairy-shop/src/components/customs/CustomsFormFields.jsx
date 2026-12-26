@@ -191,7 +191,7 @@ export const CustomsFormFields = ({ form, onEditCreature }) => {
           Email me a confirmation that my request was sent
         </label>
         {values.wantsConfirmation && (
-          <TextField form={form} name="confirmEmail" label="Email for the confirmation" required inputProps={{ type: 'email', maxLength: 200, autoComplete: 'email' }} />
+          <TextField form={form} name="confirmEmail" label="Email for the confirmation" required hint="Check your spam folder if you don't see it ♡" inputProps={{ type: 'email', maxLength: 200, autoComplete: 'email' }} />
         )}
 
         {/* Bots fill this in; people never see it. */}

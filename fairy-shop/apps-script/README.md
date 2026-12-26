@@ -5,10 +5,10 @@
 ## First-time setup
 
 1. Open your project at [script.google.com](https://script.google.com).
-2. Replace everything in the editor with the contents of `Code.gs`, then save. To copy the file from PowerShell, run this from `fairy-shop/`:
+2. Replace everything in the editor with the contents of `Code.gs`, then save. To copy the file from PowerShell, run this from the repo root (`fairy/`):
 
    ```powershell
-   Get-Content apps-script/Code.gs -Raw | Set-Clipboard
+   Get-Content fairy-shop/apps-script/Code.gs -Raw | Set-Clipboard
    ```
 
 3. Choose **setup** in the function menu at the top, then select **Run**.
@@ -25,6 +25,20 @@ Use **Manage deployments** each time. **New deployment** creates a different URL
 3. Repeat step 6 above.
 
 Run **setup** again if you delete a tab, the Sheet, or the Drive folder, or if you change the setup code. It adds back what's missing and keeps the rest.
+
+## Customize the Sheet
+
+You can change the Sheet's title, fonts, colors, column widths, and header text. Running the script or **setup** again keeps those changes. Format whole columns so new rows match.
+
+Keep these as they are, because the script looks them up by name or position:
+
+- Tab names
+- The order of the columns, and the header in row 1. Add your own columns to the right of the last one.
+- The three values in **Settings**, cells B2 to B4
+- The formulas in **Contest tally**, cells A1 and C1
+- The **Customs** and **Contest** folder names in Drive
+
+Don't fill a whole column with checkboxes. New requests would be added below the last checkbox.
 
 ## Run the contest
 
@@ -56,6 +70,7 @@ Existing rows and photos stay in the old account until you move them.
 
 ## If something looks wrong
 
+- **No setup email:** check spam, then open **Executions** in the script editor and select the latest **setup** run. If it says Completed, the email was sent: change `NOTIFY_EMAIL` to another inbox and run **setup** again. If it says Failed, the error explains why.
 - **Email status** in the Customs tab shows whether each email was sent. The request is saved even when an email fails, and the next morning you get a list of any you may have missed.
 - **Executions** in the script editor lists errors.
 - Daily limits are at the top of `Code.gs`.
