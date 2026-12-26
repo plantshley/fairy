@@ -153,7 +153,12 @@ const placeDesign = (values, images, design, targetId) => {
     builderState: design.builderState,
     url: URL.createObjectURL(design.blob),
   };
-  return { values: { ...values, creatures }, images: [...images.filter((other) => other !== replaced), image], message };
+  return {
+    values: { ...values, creatures },
+    images: [...images.filter((other) => other !== replaced), image],
+    creatureId: creature.id,
+    message,
+  };
 };
 
 export const useCustomsForm = () => {
@@ -173,8 +178,9 @@ export const useCustomsForm = () => {
   const [imagesLost, setImagesLost] = useState(initial.imagesLost);
   const [status, setStatus] = useState(() => (getActiveSend() ? 'sending' : 'idle')); // 'idle' | 'sending' | 'sent' | 'failed'
   const [failure, setFailure] = useState('');
-  // { text, at: 'count' | 'list' | 'end', error, undo: { values, images } }
+  // { text, at: 'count' | 'list' | 'end' | a creature's ID, error, undo: { values, images } }
   const [notice, setNotice] = useState(null);
+  const [arrivedAt, setArrivedAt] = useState(null); // ID of the creature they were just designing on the Build page
 
   const latest = useRef(values);
   useEffect(() => {
@@ -184,6 +190,14 @@ export const useCustomsForm = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+
+  // Coming from the Build page, start at the creature they were designing.
+  useEffect(() => {
+    if (!arrivedAt) return;
+    const card = document.getElementById(fieldId(creatureKey(arrivedAt, 'card')));
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [arrivedAt]);
 
   useEffect(() => {
     let mounted = true;
@@ -215,7 +229,10 @@ export const useCustomsForm = () => {
         const placed = placeDesign(before.values, before.images, design, targetId);
         setValues(placed.values);
         storeImages(placed.images);
-        if (placed.message) setNotice({ text: placed.message, at: 'count', undo: before });
+        if (placed.message) setNotice({ text: placed.message, at: placed.creatureId, undo: before });
+        setArrivedAt(placed.creatureId);
+      } else if (targetId) {
+        setArrivedAt(targetId);
       }
       if (getImages().length) setImagesLost(false);
     };

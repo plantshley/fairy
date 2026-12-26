@@ -4,6 +4,7 @@ export const MobileQuickActions = ({
   onExport,
   onSave,
   onRequest,
+  fromForm = false, // They came from the customs form, so Request goes back to it.
   onContest,
   onUndo,
   onRedo,
@@ -17,7 +18,9 @@ export const MobileQuickActions = ({
   const actions = [
     { id: 'export', icon: '📥', label: 'Export', onClick: onExport },
     { id: 'save', icon: '💾', label: 'Save', onClick: onSave },
-    { id: 'request', icon: '💐', label: 'Request', onClick: onRequest },
+    fromForm
+      ? { id: 'request', icon: '💐', label: 'To form', title: 'Save & return to form', onClick: onRequest }
+      : { id: 'request', icon: '💐', label: 'Request', onClick: onRequest },
     // Only passed while the contest is open.
     ...(onContest ? [{ id: 'contest', icon: '🏆', label: 'Contest', onClick: onContest }] : []),
     { id: 'undo', icon: '↩️', label: 'Undo', onClick: onUndo, disabled: !canUndo },
@@ -35,7 +38,7 @@ export const MobileQuickActions = ({
       {actions.map((action) => (
         <motion.button
           key={action.id}
-          title={action.label}
+          title={action.title ?? action.label}
           className="p-0.5 flex flex-col items-center justify-center"
           style={{
             opacity: action.disabled ? 0.3 : 1,

@@ -116,10 +116,21 @@
   font-size: 1.3rem;
   line-height: 1;
 }
-.cform-creature { display: flex; flex-direction: column; gap: 1.25rem; }
+.cform-creature { display: flex; flex-direction: column; gap: 1.25rem; scroll-margin-top: 1rem; outline: none; }
+/* The message area above the first field takes no space until it's used. */
+.cform-creature > [role='status']:empty { margin-bottom: -1.25rem; }
 .cform-creature.is-card { padding: 1rem; border: 2px dashed var(--accent-secondary); border-radius: calc(var(--cform-radius) * 1.4); }
 .cform-creature-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .cform-creature-top h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+@media (min-width: 640px) {
+  /* Equal side columns keep the heading centered next to "remove". */
+  .cform-creature-top { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .cform-creature-top h2 { grid-column: 2; }
+  .cform-creature-top button { justify-self: end; }
+}
+@media (max-width: 639.98px) {
+  .cform-creature-top h2 .cform-deco:first-child { display: none; }
+}
 
 /* Color swatches */
 .cform-swatches { display: flex; flex-direction: column; gap: 0.6rem; margin-top: -0.6rem; }
@@ -243,7 +254,7 @@
 /* Pixel theme: square corners and pixel type, except where people read or type. */
 .theme-pixel .cform { --cform-radius: 0; --cform-surface: #ffffff; color: var(--d-plum); }
 .theme-pixel .cform-label,
-.theme-pixel .cform-creature-top h2 { font-family: var(--font-rainy); font-size: 1.3rem; font-weight: 400; line-height: 1.15; text-transform: lowercase; }
+.theme-pixel .cform-creature-top h2 { font-family: var(--font-rainy); font-size: 1.3rem; font-weight: 600; line-height: 1.15; text-transform: lowercase; }
 .theme-pixel.accessible-fonts .cform-label { font-size: 0.95rem; }
 .theme-pixel .cform .cform-input,
 .theme-pixel .cform-tile img,

@@ -84,7 +84,7 @@ const ImageTile = ({ image, alt, removeLabel, onRemove, disabled }) => (
   </div>
 );
 
-// Shown beside the buttons it's about. at: 'count', 'list', or 'end'.
+// Shown beside what it's about. at: 'count', 'list', 'end', or a creature's ID.
 const Notice = ({ form, at, focus }) =>
   form.notice?.at === at && (
     <p className={form.notice.error ? 'cform-error' : 'cform-notice'}>
@@ -210,7 +210,13 @@ const CreatureCard = ({ form, creature, index, onOpenBuilder, sending }) => {
   const headingId = fieldId(creatureKey(creature.id, 'heading'));
 
   return (
-    <section className={several ? 'cform-creature is-card' : 'cform-creature'} aria-labelledby={several ? headingId : undefined}>
+    <section
+      id={fieldId(creatureKey(creature.id, 'card'))}
+      tabIndex={-1}
+      className={several ? 'cform-creature is-card' : 'cform-creature'}
+      aria-labelledby={several ? headingId : undefined}
+      aria-label={several ? undefined : 'Your creature'}
+    >
       {several && (
         <div className="cform-creature-top">
           <h2 id={headingId}><Deco n={5} /> creature {index + 1} <Deco n={5} /></h2>
@@ -219,6 +225,9 @@ const CreatureCard = ({ form, creature, index, onOpenBuilder, sending }) => {
           </button>
         </div>
       )}
+      <div role="status">
+        <Notice form={form} at={creature.id} />
+      </div>
 
       <SelectField scope={scope} name="bodyShape" label="Base body shape" deco={7} required options={BODY_SHAPES} />
       {shape?.examples.length > 0 && (
@@ -285,7 +294,7 @@ export const CustomsFormFields = ({ form, currentTheme, onEditCreature }) => {
           <TextField scope={scope} name="allergies" label="Material allergies?" deco={20} hint="For example: nylon or cotton" inputProps={{ maxLength: 300 }} />
 
           <fieldset className="cform-field">
-            <legend className="cform-label"><LabelText deco={22}>Would you like me to make additional design suggestions based on your theme?</LabelText></legend>
+            <legend className="cform-label"><LabelText deco={22}>Would you like me to make additional design suggestions based on your request?</LabelText></legend>
             <div className="cform-choices">
               {['Yes', 'No'].map((option) => (
                 <label key={option} className="cform-choice">

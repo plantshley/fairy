@@ -91,11 +91,11 @@ export const ColorsTabContent = ({
           )}
         </div>
 
-        {/* Object & Drawing Color - Combined */}
+        {/* Object/Drawing Color - Combined */}
         <div className="p-2 rounded-xl" style={colorRowStyle}>
           <div className="flex flex-col items-center space-y-1">
             <span className="text-xs sm:text-sm md:text-base font-medium text-center" style={{ color: 'var(--text-secondary)' }}>
-              Object & Drawing
+              Object/Drawing Color
             </span>
             <ColorPicker
               color={selectedObject?.color || currentColor}

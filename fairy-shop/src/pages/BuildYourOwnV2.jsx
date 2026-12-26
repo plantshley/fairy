@@ -23,7 +23,7 @@ import { ContestEntryModal } from '../components/ContestEntryModal';
 import { CONTEST_ENABLED } from '../contestConfig';
 import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
 import { fetchOpenContest } from '../utils/customsApi';
-import { savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
+import { cameFromForm, savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
 // Body types with SVG files (using versions with "2" in filename for canvas)
@@ -947,6 +947,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // they start on and are clipped to its shape. See the attached-drawing helpers above.
   const [stayInside, setStayInside] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [fromForm] = useState(cameFromForm);
   // { open, closes } while the design contest is running, otherwise null.
   const [contest, setContest] = useState(null);
   // { blob, url } of the design being entered while the contest dialog is open.
@@ -2255,11 +2256,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     document.body.removeChild(link);
   };
 
+  const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
+
   // PNG of the creature for sending, or null (after telling the user why).
   const captureCreature = async (background) => {
     const artworkReady = () =>
       stageRef.current.getLayers().slice(0, -1).every(layer => layer.find('Image').every(node => node.image()));
-    const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
     try {
       // Artwork still loading would be missing from the picture.
       const deadline = Date.now() + 10000;
@@ -2283,6 +2285,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // Opens the customs form with this creature attached.
   const handleRequestCreature = async () => {
+    if (fromForm && isEmpty) {
+      if (window.confirm('Your canvas is empty, so there’s no design to save. Return to the form anyway?')) onTabChange('customs');
+      return;
+    }
     const blob = await captureCreature('white');
     if (!blob) return;
     // Leaving this page clears the canvas, so save the design first.
@@ -2689,23 +2695,23 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               label="Body Outline"
             />
 
-            {/* Object colors - only shown when object is selected */}
-            {selectedId && (
-              <>
-                <ColorPicker
-                  color={placedObjects.find(obj => obj.id === selectedId)?.color || currentColor}
-                  onChange={handleColorChange}
-                  onActivate={() => setActiveColorTarget('objectColor')}
-                  label="Object Color"
-                />
+            {/* Also the pen and fill color, so it shows while drawing too */}
+            {(selectedId || freeDrawMode) && (
+              <ColorPicker
+                color={placedObjects.find(obj => obj.id === selectedId)?.color || currentColor}
+                onChange={handleColorChange}
+                onActivate={() => setActiveColorTarget('objectColor')}
+                label="Object/Drawing Color"
+              />
+            )}
 
-                <ColorPicker
-                  color={placedObjects.find(obj => obj.id === selectedId)?.outlineColor || '#000000'}
-                  onChange={handleObjectOutlineColorChange}
-                  onActivate={() => setActiveColorTarget('objectOutline')}
-                  label="Object Outline"
-                />
-              </>
+            {selectedId && (
+              <ColorPicker
+                color={placedObjects.find(obj => obj.id === selectedId)?.outlineColor || '#000000'}
+                onChange={handleObjectOutlineColorChange}
+                onActivate={() => setActiveColorTarget('objectOutline')}
+                label="Object Outline"
+              />
             )}
           </div>
 
@@ -2760,7 +2766,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               <ColorPicker
                 color={placedObjects.find(obj => obj.id === selectedId)?.color || currentColor}
                 onChange={handleColorChange}
-                label="Object & Drawing Color"
+                label="Object/Drawing Color"
               />
               <button
                 className="py-1 px-2 rounded-xl text-xs font-medium transition-all hover:scale-105 whitespace-nowrap ml-auto"
@@ -2820,7 +2826,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               }}
               onClick={handleRequestCreature}
             >
-              💐 Request this creature
+              {fromForm ? '💐 Save & return to form' : '💐 Request this creature'}
             </button>
             <button
               className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
@@ -3721,6 +3727,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             onExport={() => setExportMenuOpen(true)}
             onSave={handleSaveDesign}
             onRequest={handleRequestCreature}
+            fromForm={fromForm}
             onContest={contest ? handleEnterContest : undefined}
             onUndo={handleUndo}
             onRedo={handleRedo}

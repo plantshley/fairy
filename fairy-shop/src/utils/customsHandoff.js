@@ -73,6 +73,15 @@ export const setPendingDesign = (design) => {
   incoming = design;
 };
 
+/** Whether they opened the Build page from a creature's card on the form. */
+export const cameFromForm = () => {
+  try {
+    return sessionStorage.getItem(TARGET_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
 /** The waiting creature, and the one it replaces if they came from its card. */
 export const takePendingDesign = () => {
   const design = incoming;

@@ -77,7 +77,7 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
 
         // Set initial color on button after Pickr is created
         setTimeout(() => {
-          const pickrButton = pickr.getRoot().button;
+          const pickrButton = pickr.getRoot()?.button; // No root once the picker is removed.
           if (pickrButton) {
             pickrButton.style.backgroundColor = color || '#ff69b4';
           }
@@ -148,19 +148,20 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
       const currentColor = pickrInstance.getColor();
       if (!currentColor || currentColor.toHEXA().toString().toLowerCase() !== color.toLowerCase()) {
         pickrInstance.setColor(color, true); // silent: update picker UI without firing events
-        // Also commit as the "applied" color so the swatch button reflects it
-        // when the picker closes. silent=true so no save event fires.
-        try {
-          pickrInstance.applyColor(true);
-        } catch (_) {
-          // older Pickr versions may not support applyColor(silent)
-        }
+      }
+      // Also commit as the "applied" color so the swatch button reflects it,
+      // even when it was picked from the popup's own presets. silent=true so no
+      // save event fires.
+      try {
+        pickrInstance.applyColor(true);
+      } catch (_) {
+        // older Pickr versions may not support applyColor(silent)
+      }
 
-        // Manual button background update as a safety net
-        const pickrButton = pickrInstance.getRoot().button;
-        if (pickrButton) {
-          pickrButton.style.backgroundColor = color;
-        }
+      // Manual button background update as a safety net
+      const pickrButton = pickrInstance.getRoot()?.button;
+      if (pickrButton) {
+        pickrButton.style.backgroundColor = color;
       }
     }
   }, [color, pickrInstance]);
