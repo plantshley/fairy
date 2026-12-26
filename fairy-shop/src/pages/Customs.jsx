@@ -23,7 +23,7 @@ export const Customs = ({ currentTheme, onTabChange }) => {
         ⋆｡‧˚ʚ♡ɞ˚‧｡⋆ customs ⋆｡‧˚ʚ♡ɞ˚‧｡⋆
       </h1>
       <p className="text-center mb-6 text-sm sm:text-base md:text-lg font-bonbon tracking-wider px-4" style={{ color: 'var(--text-primary)' }}>
-        ʚ♡ɞ describe your design vision here! ʚ♡ɞ
+        ♡ describe your design vision here! ♡
       </p>
 
       <div
@@ -31,8 +31,8 @@ export const Customs = ({ currentTheme, onTabChange }) => {
         style={{ backgroundColor: currentTheme?.isDark ? 'rgba(42, 16, 53, 0.85)' : 'rgba(255, 255, 255, 0.8)' }}
       >
         {form.status === 'sent'
-          ? <CustomsThanks onBack={() => onTabChange('links')} />
-          : <CustomsFormFields form={form} onEditCreature={() => onTabChange('build')} />}
+          ? <CustomsThanks currentTheme={currentTheme} onBack={() => onTabChange('links')} />
+          : <CustomsFormFields form={form} currentTheme={currentTheme} onEditCreature={() => onTabChange('build')} />}
       </div>
     </motion.div>
   );

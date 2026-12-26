@@ -40,6 +40,10 @@ Keep these as they are, because the script looks them up by name or position:
 
 Don't fill a whole column with checkboxes. New requests would be added below the last checkbox.
 
+## Read a request
+
+Each request is one row, even with several creatures. Their answers are numbered inside each cell, like `1) Impy Friend` and `2) Harpy Friend`. Pictures are named to match, like `creature-2-photo-1.jpg`. The budget covers the whole request.
+
 ## Run the contest
 
 Open the **Settings** tab in the Sheet.

@@ -23,7 +23,7 @@ import { ContestEntryModal } from '../components/ContestEntryModal';
 import { CONTEST_ENABLED } from '../contestConfig';
 import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
 import { fetchOpenContest } from '../utils/customsApi';
-import { setPendingDesign } from '../utils/customsHandoff';
+import { savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
 // Body types with SVG files (using versions with "2" in filename for canvas)
@@ -2257,8 +2257,20 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // PNG of the creature for sending, or null (after telling the user why).
   const captureCreature = async (background) => {
+    const artworkReady = () =>
+      stageRef.current.getLayers().slice(0, -1).every(layer => layer.find('Image').every(node => node.image()));
     const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
     try {
+      // Artwork still loading would be missing from the picture.
+      const deadline = Date.now() + 10000;
+      while (!isEmpty && !artworkReady()) {
+        if (Date.now() > deadline) {
+          alert('Your creature is still loading. Please try again in a moment.');
+          return null;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+        if (!stageRef.current) return null; // They left the page.
+      }
       const canvas = isEmpty ? null : renderCreatureCanvas(background, IMAGE_MAX_EDGE);
       if (canvas) return await canvasToBlob(canvas, 'image/png');
       alert('Your canvas is empty. Add something to your creature first.');
@@ -2274,8 +2286,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const blob = await captureCreature('white');
     if (!blob) return;
     // Leaving this page clears the canvas, so save the design first.
-    if (!persistDesign() && !window.confirm('Your design could not be saved, so you won’t be able to edit it after leaving this page. Continue?')) return;
-    setPendingDesign({ blob, bodyShape: bodyShapeForBuilderId(selectedBody?.id) });
+    const saved = persistDesign();
+    if (!saved && !window.confirm('Your design could not be saved, so you won’t be able to edit it after leaving this page. Continue?')) return;
+    setPendingDesign({
+      blob,
+      bodyShape: bodyShapeForBuilderId(selectedBody?.id),
+      builderState: saved ? savedBuilderState() : null,
+    });
     trackEvent('creature_requested', { body_type: selectedBody?.id ?? 'none' });
     onTabChange('customs');
   };

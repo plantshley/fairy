@@ -15,13 +15,24 @@
   --cform-surface: rgba(255, 255, 255, 0.85);
   --cform-error: #b00020;
   --cform-radius: 0.9rem;
+  --cform-popup: #ffffff;
+  --cform-tint: rgba(255, 255, 255, 0.55);
+  --cform-button-text: color-mix(in srgb, var(--text-primary) 70%, #000000);
+  --cform-gradient: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
 }
 .theme-dark .cform {
   --cform-surface: rgba(20, 5, 28, 0.75);
   --cform-error: #ffb3c1;
+  --cform-popup: #2a1035;
+  --cform-button-text: #3a0a3f;
 }
-.high-contrast .cform { --cform-surface: #ffffff; }
-.high-contrast.theme-dark .cform { --cform-surface: #000000; }
+.high-contrast .cform {
+  --cform-surface: #ffffff;
+  --cform-gradient: none;
+  --cform-tint: #ffffff;
+  --cform-button-text: #000000;
+}
+.high-contrast.theme-dark .cform { --cform-surface: #000000; --cform-popup: #000000; }
 
 .cform fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cform-field { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -30,6 +41,10 @@
 .cform-hint { margin: 0; font-size: 0.8rem; line-height: 1.5; color: var(--text-secondary); }
 .cform-error { margin: 0; font-size: 0.85rem; line-height: 1.5; font-weight: 600; color: var(--cform-error); }
 .cform-required { color: var(--cform-error); }
+.cform-notice { margin: 0; font-size: 0.85rem; line-height: 1.5; font-weight: 600; }
+.cform-deco { color: var(--accent-primary); font-weight: 400; white-space: nowrap; }
+.theme-dark .cform-deco { color: var(--sparkle-color); }
+.high-contrast .cform-deco { display: none; }
 
 .cform .cform-input {
   width: 100%;
@@ -43,7 +58,6 @@
   font-size: 1rem;
 }
 .cform .cform-input::placeholder { color: var(--text-secondary); opacity: 0.7; }
-.cform select.cform-input option { background: #ffffff; color: #2a1035; }
 .cform .cform-input[aria-invalid='true'] { border-color: var(--cform-error); }
 .cform .cform-input:focus-visible,
 .cform input:focus-visible,
@@ -54,6 +68,88 @@
   outline-offset: 2px;
   box-shadow: none;
 }
+
+/* Empty status messages shouldn't add a gap. They stay rendered so screen readers announce them. */
+.cform [role='status']:empty,
+.cform [role='alert']:empty { position: absolute; }
+
+/* Dropdown */
+.cform-select { position: relative; }
+.cform .cform-select-button { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; text-align: left; cursor: pointer; }
+.cform-select-empty { color: var(--text-secondary); opacity: 0.8; }
+.cform-select-arrow { color: var(--accent-primary); transition: transform 0.2s ease-out; }
+.cform-select-button[aria-expanded='true'] .cform-select-arrow { transform: scale(1.35); }
+.cform .cform-options {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  max-height: 17rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 2px solid var(--accent-secondary);
+  border-radius: var(--cform-radius);
+  background: var(--cform-popup);
+  box-shadow: 0 10px 28px rgba(60, 10, 70, 0.25);
+}
+.cform-options li { padding: 0.55rem 0.7rem; border-radius: calc(var(--cform-radius) * 0.7); cursor: pointer; }
+.cform-options li.is-active {
+  background: linear-gradient(var(--cform-tint), var(--cform-tint)), var(--cform-gradient);
+  color: var(--cform-button-text);
+}
+.cform-options li[aria-selected='true'] { font-weight: 700; }
+.cform-options li[aria-selected='true']::after { content: ' ♡' / ''; }
+.high-contrast .cform-options li.is-active { outline: 3px solid var(--accent-primary); outline-offset: -3px; }
+
+/* Creature count and cards */
+.cform-stepper { display: flex; align-items: center; gap: 0.75rem; }
+.cform-stepper output { min-width: 2rem; text-align: center; font-size: 1.35rem; font-weight: 700; }
+.cform .cform-stepper button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--accent-secondary);
+  border-radius: 999px;
+  background-color: var(--cform-surface);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.cform-creature { display: flex; flex-direction: column; gap: 1.25rem; }
+.cform-creature.is-card { padding: 1rem; border: 2px dashed var(--accent-secondary); border-radius: calc(var(--cform-radius) * 1.4); }
+.cform-creature-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.cform-creature-top h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+
+/* Color swatches */
+.cform-swatches { display: flex; flex-direction: column; gap: 0.6rem; margin-top: -0.6rem; }
+.cform-swatch-grid { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.cform .cform-swatch {
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(90, 40, 100, 0.35);
+  border-radius: 999px;
+  transition: transform 0.15s ease-out;
+}
+.cform .cform-swatch:hover:not(:disabled) { transform: scale(1.15); }
+.cform .cform-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cform-popup), 0 0 0 4px var(--text-primary); }
+.cform-swatch span { color: #ffffff; line-height: 1; text-shadow: 0 0 2px #000000, 0 0 3px #000000; }
+.cform-swatch-custom { display: flex; align-items: center; gap: 0.6rem; }
+.cform .cform-picked { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.cform-picked li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.55rem;
+  font-size: 0.8rem;
+  border: 1px solid var(--accent-secondary);
+  border-radius: 999px;
+  background-color: var(--cform-surface);
+}
+.cform-picked-dot { width: 0.9rem; height: 0.9rem; border-radius: 999px; border: 1px solid rgba(90, 40, 100, 0.35); }
+.cform-picked button { width: 1.5rem; height: 1.5rem; line-height: 1; }
 
 .cform-examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .cform-examples img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--cform-radius); }
@@ -81,6 +177,11 @@
   line-height: 1;
 }
 .cform-design { display: flex; align-items: center; gap: 1rem; }
+.cform-design .cform-hint { flex: 1; min-width: 0; }
+/* Side by side, or stacked when there isn't room. */
+.cform-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.3rem; }
+.cform-row > * { flex: 1 1 14rem; }
+.cform .cform-row .cform-button { height: 100%; }
 .cform .cform-link { color: var(--text-primary); font-weight: 600; text-decoration: underline; }
 .cform a { color: inherit; text-decoration: underline; }
 
@@ -100,17 +201,34 @@
 .cform-choice { display: flex; align-items: flex-start; gap: 0.6rem; line-height: 1.4; cursor: pointer; }
 .cform .cform-choice input { margin-top: 0.15rem; flex-shrink: 0; color: #a0389b; }
 
-.cform .cform-submit {
-  padding: 0.8rem 1.5rem;
+/* The theme's own colors, lightened, with dark text that stays readable on all of them. */
+.cform-sparkle { width: 100%; }
+.cform .cform-submit,
+.cform .cform-button {
+  position: relative;
+  width: 100%;
+  padding: 0.7rem 1.25rem;
+  overflow: hidden;
+  border: 2px solid transparent;
   border-radius: 999px;
-  font-size: 1.05rem;
   font-weight: 700;
-  /* Fixed colors: white text on the theme accents is too faint in light themes. */
-  background: linear-gradient(135deg, #b0308a, #7a35c9);
-  color: #ffffff;
+  background: linear-gradient(var(--cform-tint), var(--cform-tint)), var(--rainbow-gradient, var(--cform-gradient));
+  background-origin: border-box;
+  color: var(--cform-button-text);
   transition: transform 0.2s ease-out;
 }
-.cform .cform-submit:hover:not(:disabled) { transform: scale(1.02); }
+.cform .cform-submit { padding: 0.85rem 1.5rem; font-size: 1.1rem; }
+.cform .cform-submit:hover:not(:disabled),
+.cform .cform-button:hover:not(:disabled) { transform: scale(1.03); }
+.cform .cform-quiet { background: var(--cform-surface); color: var(--text-primary); border-color: var(--accent-secondary); font-size: 0.9rem; }
+.cform-actions { display: flex; gap: 0.75rem; }
+.cform .cform-actions .cform-button { padding-inline: 0.5rem; }
+.cform-shimmer { position: absolute; inset: 0; pointer-events: none; }
+.high-contrast .cform .cform-submit,
+.high-contrast .cform .cform-button { background: var(--text-primary); color: var(--cform-surface); }
+.high-contrast .cform .cform-quiet { background: var(--cform-surface); color: var(--text-primary); }
+.high-contrast .cform-sparkle > :not(button),
+.reduce-motion .cform-sparkle > :not(button) { display: none; }
 .cform button:disabled { opacity: 0.6; cursor: default; }
 
 .cform-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
@@ -124,12 +242,23 @@
 
 /* Pixel theme: square corners and pixel type, except where people read or type. */
 .theme-pixel .cform { --cform-radius: 0; --cform-surface: #ffffff; color: var(--d-plum); }
-.theme-pixel .cform-label { font-family: var(--font-pixel); font-size: 0.8rem; }
+.theme-pixel .cform-label,
+.theme-pixel .cform-creature-top h2 { font-family: var(--font-rainy); font-size: 1.3rem; font-weight: 400; line-height: 1.15; text-transform: lowercase; }
+.theme-pixel.accessible-fonts .cform-label { font-size: 0.95rem; }
 .theme-pixel .cform .cform-input,
 .theme-pixel .cform-tile img,
 .theme-pixel .cform-upload span { border-color: var(--d-plum); }
 .theme-pixel .cform .cform-input[aria-invalid='true'] { border-color: var(--cform-error); }
 .theme-pixel .cform .cform-submit,
+.theme-pixel .cform .cform-button,
 .theme-pixel .cform-upload span { font-family: var(--font-pixel); font-size: 0.85rem; border-radius: 0; }
-.theme-pixel .cform .cform-submit { box-shadow: 3px 3px 0 0 var(--d-plum); }
+.theme-pixel .cform .cform-submit,
+.theme-pixel .cform .cform-button { border: 2px solid var(--d-plum); box-shadow: 3px 3px 0 0 var(--d-plum); }
+.theme-pixel .cform-deco { font-family: var(--font-body); color: var(--d-pink-3); }
+.theme-pixel .cform .cform-options,
+.theme-pixel .cform-creature.is-card,
+.theme-pixel .cform .cform-stepper button,
+.theme-pixel .cform-picked li { border-color: var(--d-plum); border-radius: 0; }
+.theme-pixel .cform .cform-swatch,
+.theme-pixel .cform-picked-dot,
 .theme-pixel .cform .cform-tile-remove { border-radius: 0; }

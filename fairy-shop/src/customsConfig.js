@@ -10,7 +10,8 @@ export const CUSTOMS_ENDPOINT =
 // Shown only when sending fails.
 export const JOTFORM_URL = 'https://form.jotform.com/232175428265155';
 
-export const MAX_PHOTOS = 6;
+export const MAX_CREATURES = 5;
+export const MAX_PHOTOS = 12; // Across all creatures in a request
 export const MAX_TOTAL_BYTES = 15 * 1024 * 1024;
 export const IMAGE_MAX_EDGE = 1600;
 
@@ -32,6 +33,34 @@ export const BODY_SHAPES = [
 
 export const SIZES = ['Small', 'Small with Keychain', 'Medium', 'Large', 'Any size'];
 export const PAYMENT_METHODS = ['PayPal', 'Venmo', 'Ko-Fi Shop Listing'];
+
+export const MAX_SWATCHES = 8;
+export const COLOR_SWATCHES = [
+  { name: 'blush pink', hex: '#ffc4e1' },
+  { name: 'hot pink', hex: '#ff5aaf' },
+  { name: 'cherry red', hex: '#e0304e' },
+  { name: 'coral', hex: '#ff8a75' },
+  { name: 'peach', hex: '#ffcba8' },
+  { name: 'orange', hex: '#ff9f45' },
+  { name: 'butter yellow', hex: '#fff0a3' },
+  { name: 'sunny yellow', hex: '#ffd93b' },
+  { name: 'mint', hex: '#b8ead0' },
+  { name: 'sage', hex: '#a9bf95' },
+  { name: 'forest green', hex: '#4f7f52' },
+  { name: 'teal', hex: '#4fb3b8' },
+  { name: 'sky blue', hex: '#b5d9ff' },
+  { name: 'periwinkle', hex: '#9fa8f5' },
+  { name: 'royal blue', hex: '#4a69d9' },
+  { name: 'lilac', hex: '#d4b8f5' },
+  { name: 'purple', hex: '#9656d8' },
+  { name: 'plum', hex: '#6b2f7a' },
+  { name: 'cream', hex: '#fff6e0' },
+  { name: 'white', hex: '#ffffff' },
+  { name: 'gray', hex: '#b4b0ba' },
+  { name: 'tan', hex: '#d9b48f' },
+  { name: 'brown', hex: '#8a5a3c' },
+  { name: 'black', hex: '#26232b' },
+];
 
 export const bodyShapeForBuilderId = (id) =>
   BODY_SHAPES.find((shape) => shape.builderIds.includes(id))?.value ?? '';

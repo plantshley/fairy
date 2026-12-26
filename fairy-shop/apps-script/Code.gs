@@ -19,7 +19,9 @@ const DAILY_CONFIRMATION_LIMIT = 25;
 const RESERVED_EMAILS = 20;
 const MIN_ELAPSED_MS = 3000;
 
-const MAX_PHOTOS = 6;
+const MAX_CREATURES = 5;
+// Across all creatures in a request.
+const MAX_PHOTOS = 12;
 // The site caps photos at 15 MB. The small allowance covers rounding.
 const MAX_TOTAL_BYTES = 15.5 * 1024 * 1024;
 // The site sends contest designs at 1600px, well under this. With the daily
@@ -40,22 +42,28 @@ const BODY_SHAPES = [
 const SIZES = ['Small', 'Small with Keychain', 'Medium', 'Large', 'Any size'];
 const PAYMENT_METHODS = ['PayPal', 'Venmo', 'Ko-Fi Shop Listing'];
 
-// key, sheet/email label, max length, required, allowed values (optional)
+// key, sheet/email label, max length, required, allowed values (optional).
+// perCreature: asked once for each creature in the request.
+// The Sheet's columns follow this order, and setup() doesn't change a tab that
+// already exists, so adding, removing, or moving a field means editing the Sheet too.
 const CUSTOMS_FIELDS = [
   { key: 'name', label: 'Name', max: 100, required: true },
   { key: 'contact', label: 'Email or Instagram', max: 200, required: true },
-  { key: 'bodyShape', label: 'Base body shape', max: 50, required: true, options: BODY_SHAPES },
-  { key: 'bodyOther', label: 'Body description', max: 500 },
-  { key: 'theme', label: 'Theme', max: 300, required: true },
-  { key: 'colors', label: 'Colors', max: 300, required: true },
-  { key: 'size', label: 'Size', max: 50, required: true, options: SIZES },
+  { key: 'bodyShape', label: 'Base body shape', max: 50, required: true, options: BODY_SHAPES, perCreature: true },
+  { key: 'bodyOther', label: 'Body description', max: 500, perCreature: true },
+  { key: 'theme', label: 'Theme', max: 300, perCreature: true },
+  { key: 'colors', label: 'Colors', max: 600, perCreature: true },
+  { key: 'size', label: 'Size', max: 50, required: true, options: SIZES, perCreature: true },
   { key: 'budget', label: 'Approx. budget ($)', max: 20, required: true },
   { key: 'payment', label: 'Payment method', max: 50, required: true, options: PAYMENT_METHODS },
   { key: 'country', label: 'Country', max: 100, required: true },
   { key: 'allergies', label: 'Material allergies', max: 300 },
-  { key: 'notes', label: 'Notes', max: 5000 },
+  { key: 'notes', label: 'Notes', max: 5000, perCreature: true },
   { key: 'suggestions', label: 'Wants design suggestions', max: 3, options: ['Yes', 'No'] },
 ];
+
+const SHARED_FIELDS = CUSTOMS_FIELDS.filter((f) => !f.perCreature);
+const CREATURE_FIELDS = CUSTOMS_FIELDS.filter((f) => f.perCreature);
 
 const CUSTOMS_SHEET = 'Customs';
 const ENTRIES_SHEET = 'Contest entries';
@@ -142,12 +150,12 @@ function json_(value) {
 // ---------------------------------------------------------------
 
 function handleCustoms_(data) {
-  const values = validateCustoms_(data.fields);
+  const request = validateCustoms_(data);
   const confirmTo = text_(data.confirmEmail);
   if (confirmTo && (confirmTo.length > 200 || !EMAIL_PATTERN.test(confirmTo))) {
     throw new RequestError('invalid', 'The confirmation email address is not valid.');
   }
-  const images = decodeCustomsImages_(data);
+  const images = decodeCustomsImages_(data.creatures);
 
   const saved = withLock_(() => {
     const sheet = sheet_(CUSTOMS_SHEET);
@@ -160,19 +168,24 @@ function handleCustoms_(data) {
       let folderUrl = '';
       if (images.length) {
         const day = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-        folder = subfolder_('Customs').createFolder(`${day} ${values.name} - ${values.bodyShape}`);
+        folder = subfolder_('Customs').createFolder(`${day} ${request.shared.name} - ${summary_(request)}`);
         images.forEach((image) => folder.createFile(image));
         folderUrl = folder.getUrl();
       }
       sheet.appendRow([now]
-        .concat(CUSTOMS_FIELDS.map((f) => safeCell_(values[f.key])))
+        .concat(CUSTOMS_FIELDS.map((f) => safeCell_(cellText_(request, f))))
         .concat([safeCell_(confirmTo), folderUrl, images.length, 'Pending', data.submissionId]));
     } catch (err) {
       // No row was written, so the visitor will retry. Don't leave a stray folder.
       if (folder) folder.setTrashed(true);
       throw err;
     }
-    countOne_('customs');
+    try {
+      countOne_('customs');
+    } catch (err) {
+      // The request is saved. Failing here would skip its emails.
+      console.error(err);
+    }
     return { folderUrl: folder ? folder.getUrl() : '' };
   });
 
@@ -180,7 +193,7 @@ function handleCustoms_(data) {
   if (!saved) return { ok: true };
 
   // The request is safely stored, so email problems are logged, not returned.
-  const statuses = [attempt_('Notification', () => sendCustomsEmail_(values, images, saved.folderUrl))];
+  const statuses = [attempt_('Notification', () => sendCustomsEmail_(request, images, saved.folderUrl))];
   if (confirmTo) statuses.push(attempt_('Confirmation', () => sendConfirmation_(confirmTo)));
   try {
     const sheet = sheet_(CUSTOMS_SHEET);
@@ -192,11 +205,33 @@ function handleCustoms_(data) {
   return { ok: true };
 }
 
-function validateCustoms_(fields) {
-  const input = fields && typeof fields === 'object' ? fields : {};
+/** Returns { shared, creatures }: answers for the whole request, and for each creature. */
+function validateCustoms_(data) {
+  const shared = validateFields_(data.fields, SHARED_FIELDS);
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(shared.budget)) {
+    throw new RequestError('invalid', 'Budget must be a number.');
+  }
+  if (!Array.isArray(data.creatures) || !data.creatures.length) {
+    throw new RequestError('invalid', 'The form data could not be read.');
+  }
+  if (data.creatures.length > MAX_CREATURES) {
+    throw new RequestError('invalid', `Request up to ${MAX_CREATURES} creatures at a time.`);
+  }
+  const creatures = data.creatures.map((creature) => {
+    const values = validateFields_(creature, CREATURE_FIELDS);
+    if (values.bodyShape === 'Other' && !values.bodyOther) {
+      throw new RequestError('invalid', 'Body description is required.');
+    }
+    return values;
+  });
+  return { shared, creatures };
+}
+
+function validateFields_(input, fields) {
+  const source = input && typeof input === 'object' ? input : {};
   const values = {};
-  CUSTOMS_FIELDS.forEach((field) => {
-    const value = text_(input[field.key]);
+  fields.forEach((field) => {
+    const value = text_(source[field.key]);
     if (!value && field.required) throw new RequestError('invalid', `${field.label} is required.`);
     if (value.length > field.max) throw new RequestError('invalid', `${field.label} is too long.`);
     if (value && field.options && field.options.indexOf(value) === -1) {
@@ -204,21 +239,33 @@ function validateCustoms_(fields) {
     }
     values[field.key] = value;
   });
-  if (values.bodyShape === 'Other' && !values.bodyOther) {
-    throw new RequestError('invalid', 'Body description is required.');
-  }
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(values.budget)) {
-    throw new RequestError('invalid', 'Budget must be a number.');
-  }
   return values;
 }
 
-function decodeCustomsImages_(data) {
-  const photos = data.photos == null ? [] : data.photos;
-  if (!Array.isArray(photos)) throw new RequestError('invalid', 'The photos could not be read.');
-  if (photos.length > MAX_PHOTOS) throw new RequestError('invalid', `Add up to ${MAX_PHOTOS} photos.`);
-  const sources = photos.map((photo, i) => ({ data: photo, name: `photo-${i + 1}` }));
-  if (data.design) sources.unshift({ data: data.design, name: 'creature-design' });
+/** One request is one row, so answers for several creatures share a cell as a numbered list. */
+function cellText_(request, field) {
+  if (!field.perCreature) return request.shared[field.key];
+  const answers = request.creatures.map((creature) => creature[field.key]);
+  if (answers.length === 1 || !answers.some(Boolean)) return answers[0];
+  return answers.map((answer, i) => `${i + 1}) ${answer || '-'}`).join('\n');
+}
+
+function summary_(request) {
+  return request.creatures.length > 1 ? `${request.creatures.length} creatures` : request.creatures[0].bodyShape;
+}
+
+function decodeCustomsImages_(creatures) {
+  const sources = [];
+  let photoCount = 0;
+  creatures.forEach((creature, i) => {
+    const prefix = creatures.length > 1 ? `creature-${i + 1}-` : '';
+    const photos = creature.photos == null ? [] : creature.photos;
+    if (!Array.isArray(photos)) throw new RequestError('invalid', 'The photos could not be read.');
+    photoCount += photos.length;
+    if (creature.design) sources.push({ data: creature.design, name: `${prefix || 'creature-'}design` });
+    photos.forEach((photo, n) => sources.push({ data: photo, name: `${prefix}photo-${n + 1}` }));
+  });
+  if (photoCount > MAX_PHOTOS) throw new RequestError('invalid', `Add up to ${MAX_PHOTOS} photos.`);
 
   // Base64 is 4 characters per 3 bytes. Checked before decoding anything.
   const totalBytes = sources.reduce((sum, s) => sum + (typeof s.data === 'string' ? s.data.length * 0.75 : 0), 0);
@@ -247,11 +294,31 @@ function decodeImage_(base64, name) {
   throw new RequestError('invalid', 'One of the images could not be read.');
 }
 
-function sendCustomsEmail_(values, images, folderUrl) {
-  const answered = CUSTOMS_FIELDS.filter((f) => values[f.key]);
-  const rows = answered.map((f) =>
-    `<tr><td style="padding:6px 12px 6px 0;vertical-align:top;color:#8b4f8a"><b>${escapeHtml_(f.label)}</b></td>`
-    + `<td style="padding:6px 0;white-space:pre-wrap">${escapeHtml_(values[f.key])}</td></tr>`).join('');
+function sendCustomsEmail_(request, images, folderUrl) {
+  const sections = [{ title: '', values: request.shared, fields: SHARED_FIELDS }].concat(
+    request.creatures.map((creature, i) => ({
+      title: request.creatures.length > 1 ? `Creature ${i + 1}` : '',
+      values: creature,
+      fields: CREATURE_FIELDS,
+    })));
+  const answered = (section) => section.fields.filter((f) => section.values[f.key]);
+
+  const cell = (field, value) => {
+    const safe = escapeHtml_(value);
+    if (field.key !== 'colors') return safe;
+    return safe.replace(/#[0-9a-f]{6}\b/gi, (hex) =>
+      `<span style="display:inline-block;width:14px;height:14px;border:1px solid #999;border-radius:7px;vertical-align:middle;background:${hex}"></span> ${hex}`);
+  };
+  const html = sections.map((section) =>
+    (section.title ? `<h3 style="margin:18px 0 4px;color:#d946a6">♡ ${section.title}</h3>` : '')
+    + '<table style="font-size:14px;border-collapse:collapse">'
+    + answered(section).map((f) =>
+      `<tr><td style="padding:6px 12px 6px 0;vertical-align:top;color:#8b4f8a"><b>${escapeHtml_(f.label)}</b></td>`
+      + `<td style="padding:6px 0;white-space:pre-wrap">${cell(f, section.values[f.key])}</td></tr>`).join('')
+    + '</table>').join('');
+  const text = sections.map((section) =>
+    (section.title ? [`\n${section.title}`] : [])
+      .concat(answered(section).map((f) => `${f.label}: ${section.values[f.key]}`)).join('\n'));
   const links = [
     folderUrl ? `<a href="${escapeHtml_(folderUrl)}">Photos in Drive</a>` : '',
     `<a href="${escapeHtml_(spreadsheet_().getUrl())}">All requests</a>`,
@@ -259,13 +326,13 @@ function sendCustomsEmail_(values, images, folderUrl) {
 
   const message = {
     to: notifyEmail_(),
-    subject: `Customs request: ${values.name} (${values.bodyShape})`.replace(/[\r\n]+/g, ' '),
-    body: answered.map((f) => `${f.label}: ${values[f.key]}`).concat(folderUrl ? [`Photos: ${folderUrl}`] : []).join('\n'),
-    htmlBody: `<table style="font-family:sans-serif;font-size:14px;border-collapse:collapse">${rows}</table><p>${links}</p>`,
+    subject: `Customs request: ${request.shared.name} (${summary_(request)})`.replace(/[\r\n]+/g, ' '),
+    body: text.concat(folderUrl ? [`\nPhotos: ${folderUrl}`] : []).join('\n'),
+    htmlBody: `<div style="font-family:sans-serif">${html}<p>${links}</p></div>`,
     attachments: images,
     name: 'Customs form',
   };
-  if (EMAIL_PATTERN.test(values.contact)) message.replyTo = values.contact;
+  if (EMAIL_PATTERN.test(request.shared.contact)) message.replyTo = request.shared.contact;
   MailApp.sendEmail(message);
 }
 
@@ -279,19 +346,33 @@ function sendConfirmation_(to) {
     if (MailApp.getRemainingDailyQuota() <= RESERVED_EMAILS) throw new Error('daily email limit is almost used up');
     countOne_('confirmations');
   });
+  const review = 'After I review and accept your submission, I will contact you with design sketches and a price estimate (^_^)';
+  const lookOut = 'Look out for a DM from @kirametki on Instagram or an email from me ~ 💕';
+  const noReply = "♡ Please don't reply to this email ♡";
+  const ignore = "If you didn't send a request, you can ignore this email :3";
+  // Email apps ignore most CSS, so this uses a table and inline styles. The
+  // bgcolor values show in apps that drop gradients.
   MailApp.sendEmail({
     to,
     name: 'kirametki',
-    subject: 'I got your customs request!',
-    body: [
-      '💖🌷Thank you for your customs request ~ 🌷💖',
-      '',
-      'After I review and accept your submission, I will contact you with design sketches and a price estimate (^_^)',
-      'Look out for a DM from @kirametki on Instagram or an email from me 💕',
-      '',
-      "♡ Please don't reply to this email ♡",
-      "If you didn't send a request, you can ignore this email :3",
-    ].join('\n'),
+    subject: '💖🌷 Thank you for your custom plush request ~ 🌷💖',
+    body: [review, '', lookOut, '', noReply, ignore].join('\n'),
+    htmlBody: `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffe3f1" style="background:linear-gradient(135deg,#ffc4e1,#e3c8fa,#c9deff)">
+<tr><td align="center" style="padding:32px 14px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:480px;border:3px dashed #ffb3dc;border-radius:28px">
+  <tr><td align="center" style="padding:30px 26px;font-family:'Trebuchet MS',Verdana,sans-serif;font-size:15px;line-height:1.7;color:#7a3f79">
+    <div style="font-size:30px;line-height:1.3">🌸🧶🦋</div>
+    <div style="padding:8px 0 2px;font-size:22px;font-weight:bold;color:#d13c9b">I got your request!</div>
+    <div style="color:#b58ae8">˚ ༘♡ ⋆｡˚ ✧˖° ♡ °˖✧ ˚｡⋆ ♡ ༘ ˚</div>
+    <p style="margin:18px 0">${review}</p>
+    <p style="margin:18px 0;padding:14px 16px;background-color:#fff0f8;border-radius:18px">${lookOut}</p>
+    <div style="color:#b58ae8">⋆˚✿˖° ♡ °˖✿˚⋆</div>
+    <p style="margin:16px 0 0;font-size:12px;color:#96689a">${noReply}<br>${ignore}</p>
+  </td></tr>
+  </table>
+</td></tr>
+</table>`,
   });
 }
 

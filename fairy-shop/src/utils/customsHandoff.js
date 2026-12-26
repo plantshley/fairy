@@ -1,43 +1,156 @@
-// Images and send state for the customs form, held in memory so they survive
-// leaving the form: going to the Build page and back, or switching to a theme
-// with a different page layout. A page refresh drops everything here.
+// Pictures and send state for the customs form. Held in memory so they survive
+// going to the Build page and back, or switching to a theme with a different
+// page layout, and copied to IndexedDB so they survive a refresh.
+import { readImages, writeImages } from './customsImageStore';
 
-let design = null; // { blob, url, bodyShape }: a creature from the Build page
-let photos = []; // { id, name, blob, url }: reference pictures
-let submissionId = null;
+// The Build page's saved design (see persistDesign in BuildYourOwnV2.jsx).
+const BUILDER_KEY = 'fairyBuilderState';
+const TARGET_KEY = 'fairy-customs-target';
+const SUBMISSION_KEY = 'fairy-customs-submission';
 
-export const getPendingDesign = () => design;
+// { id, creatureId, kind: 'photo' | 'design', name, blob, url, builderState }
+// builderState is on designs only: what the Build page needs to reopen them.
+let images = [];
+let addingTo = null; // ID of the creature getting pictures, while they shrink
+let incoming = null; // A creature sent from the Build page that no one has placed yet.
+let activeSend = null;
+let restoring = null;
+let restored = false;
 
-export const setPendingDesign = ({ blob, bodyShape }) => {
-  clearPendingDesign();
-  design = { blob, bodyShape, url: URL.createObjectURL(blob) };
-  submissionId = null;
+// For useSyncExternalStore: the form can close and reopen while pictures are
+// still being added or sent, and the new one has to see them.
+const listeners = new Set();
+const notify = () => listeners.forEach((listener) => listener());
+export const subscribe = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 };
 
-// Pass the design that was sent or removed, so a newer one is never cleared.
-export const clearPendingDesign = (target = design) => {
-  if (!design || target !== design) return;
-  URL.revokeObjectURL(design.url);
-  design = null;
+export const getAddingTo = () => addingTo;
+export const setAddingTo = (creatureId) => {
+  addingTo = creatureId;
+  notify();
 };
 
-// Called once someone picks a shape themselves, so coming back to the form
-// doesn't switch it back to the creature's shape.
-export const forgetDesignShape = () => {
-  if (design) design.bodyShape = '';
+const withUrl = (image) => ({ ...image, url: URL.createObjectURL(image.blob) });
+
+/** Resolves to whether the pictures were stored. */
+export const saveImagesNow = () =>
+  writeImages('images', images.length ? images.map((image) => ({ ...image, url: '' })) : null);
+
+export const getImages = () => images;
+
+export const storeImages = (next) => {
+  images.filter((image) => !next.includes(image)).forEach((image) => URL.revokeObjectURL(image.url));
+  images = next;
+  saveImagesNow();
+  notify();
 };
 
-export const getStoredPhotos = () => photos;
+/** Puts back pictures that were removed, whose URLs no longer work. */
+export const reviveImages = (removed) => storeImages(removed.map(withUrl));
 
-export const storePhotos = (next) => {
-  photos.filter((photo) => !next.includes(photo)).forEach((photo) => URL.revokeObjectURL(photo.url));
-  photos = next;
-  return next;
+export const imagesRestored = () => restored;
+
+/** Loads pictures saved before a refresh. Runs once per page load. */
+export const restoreImages = () => {
+  restoring ??= (async () => {
+    try {
+      const saved = await readImages('images');
+      if (saved) images = saved.map(withUrl);
+    } catch {
+      // Storage is blocked. The form asks for the pictures again.
+    }
+    restored = true;
+    notify();
+  })();
+  return restoring;
 };
+
+// ---- Build page ----
+
+export const setPendingDesign = (design) => {
+  incoming = design;
+};
+
+/** The waiting creature, and the one it replaces if they came from its card. */
+export const takePendingDesign = () => {
+  const design = incoming;
+  incoming = null;
+  let targetId = null;
+  try {
+    targetId = sessionStorage.getItem(TARGET_KEY);
+    sessionStorage.removeItem(TARGET_KEY);
+  } catch {
+    // Without a target, the form picks the first creature with no design.
+  }
+  return { design, targetId };
+};
+
+/**
+ * Call before opening the Build page from a creature's card. Loads that
+ * creature's design, or a blank canvas if it has none. Returns false if the
+ * person decides to keep the design they have saved there.
+ */
+export const prepareBuilder = (creatureId) => {
+  try {
+    const current = localStorage.getItem(BUILDER_KEY);
+    const wanted = images.find((image) => image.kind === 'design' && image.creatureId === creatureId)?.builderState;
+    // Safe to swap out: it can be reopened from the creature it's attached to.
+    const attached = images.some((image) => image.builderState === current);
+    if (wanted && current !== wanted) {
+      if (current && !attached && !window.confirm('This will replace the other design you saved on the Build page. Continue?')) return false;
+      localStorage.setItem(BUILDER_KEY, wanted);
+    } else if (!wanted && attached) {
+      localStorage.removeItem(BUILDER_KEY);
+    }
+    sessionStorage.setItem(TARGET_KEY, creatureId);
+  } catch {
+    // Storage is blocked, so the Build page opens blank.
+  }
+  return true;
+};
+
+/** Reads back what the Build page just saved, to attach to the request. */
+export const savedBuilderState = () => {
+  try {
+    return localStorage.getItem(BUILDER_KEY);
+  } catch {
+    return null;
+  }
+};
+
+// ---- Sending ----
 
 // The ID stays the same until the answers change, so the script can tell a
-// retry from a new request, even if the form was closed while sending.
-export const currentSubmissionId = (create) => (submissionId ??= create());
+// retry from a new request. Stored, because someone may refresh before retrying.
+let submissionId = null;
+
+export const currentSubmissionId = (create) => {
+  try {
+    submissionId ??= localStorage.getItem(SUBMISSION_KEY);
+    submissionId ??= create();
+    localStorage.setItem(SUBMISSION_KEY, submissionId);
+  } catch {
+    submissionId ??= create();
+  }
+  return submissionId;
+};
+
 export const resetSubmissionId = () => {
   submissionId = null;
+  try {
+    localStorage.removeItem(SUBMISSION_KEY);
+  } catch {
+    // It was never stored.
+  }
+};
+
+/** The send in progress, or null. It carries on if the form is closed. */
+export const getActiveSend = () => activeSend;
+export const startSend = (work) => {
+  activeSend = work().finally(() => {
+    activeSend = null;
+  });
+  return activeSend;
 };

@@ -35,14 +35,15 @@ export const SHOP_CATEGORIES = [
 ];
 
 export const shopProducts = [
-  { slug: 'ruby-warmth',     title: 'Ruby Warmth Lovely',     price: '$40',   category: 'lovely',    kofiUrl: 'https://ko-fi.com/s/3a16221812' },
+  { slug: 'cherry-poodle',     title: 'Pink Cherry Float Poodle',     price: '$30',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/2b0f624137' },
+  { slug: 'narwhal-clown',     title: 'Narwhal Clown Tenshi',     price: '$30',   category: 'tenshi',    kofiUrl: 'https://ko-fi.com/s/dae2710f37' },
 
+  { slug: 'ruby-warmth',     title: 'Ruby Warmth Lovely',     price: '$40',   category: 'lovely',    kofiUrl: 'https://ko-fi.com/s/3a16221812' },
   { slug: 'key-lime',     title: 'Key Lime Pie Slice',     price: '$35',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/eeb876a731' },
   { slug: 'nautical-night',     title: 'Nautical Night Sylph',     price: '$30',   category: 'sylph',    kofiUrl: 'https://ko-fi.com/s/8395b52ad6' },
   { slug: 'silver-light',     title: 'Silver Light Lolita Griffon',     price: '$40',   category: 'griffon',    kofiUrl: 'https://ko-fi.com/s/cf55179e18' },
   { slug: 'strawb-cream',     title: 'Soft Strawberry Cream Leggie Lovely',     price: '$50',   category: 'lovely',    kofiUrl: 'https://ko-fi.com/s/1e6275e604' },
   { slug: 'carrot-cake',     title: 'Baby Bun Carrot Cake',     price: '$25',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/aa9368fffe' },
-  { slug: 'psv-cake',     title: 'Pistachio Strawberry Velvet Cake',     price: '$40',   category: 'kirarin',    kofiUrl: 'https://ko-fi.com/s/80731d53fc' },
   { slug: 'ginkgo-fairy',     title: 'Ginkgo Fairy Sylph',     price: '$35',   category: 'sylph',    kofiUrl: 'https://ko-fi.com/s/17677c8e4e' },
   { slug: 'amber-glow-butterfly',     title: 'Amber Glow Butterfly',     price: '$35',   category: 'tenshi',    kofiUrl: 'https://ko-fi.com/s/06bdce3346' },
   { slug: 'franken-frootie',     title: 'Franken-Frootie',     price: '$30',   category: 'toodie',    kofiUrl: 'https://ko-fi.com/s/ca78e28068' },
