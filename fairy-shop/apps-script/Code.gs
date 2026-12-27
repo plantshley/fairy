@@ -29,8 +29,17 @@ const MAX_TOTAL_BYTES = 15.5 * 1024 * 1024;
 const MAX_CONTEST_BYTES = 5 * 1024 * 1024;
 
 const MAX_DESIGNS_PER_HANDLE = 20;
+// Stops rapid-fire entries: this many designs per person in this many minutes.
+const MAX_DESIGNS_IN_BURST = 3;
+const BURST_MINUTES = 2;
 const FIRST_DESIGN_BONUS = 10;
 const EXTRA_DESIGN_BONUS = 1;
+
+// The site sends a 24 x 24 grid of average colors (4 bytes each) for every design.
+const SIGNATURE_BYTES = 24 * 24 * 4;
+// Two designs are the same if no part of the grid differs by more than this, out
+// of 255. A different window size shifts the values slightly.
+const SAME_DESIGN_TOLERANCE = 16;
 
 // ---------------------------------------------------------------
 //  Allowed answers. Keep in sync with src/customsConfig.js.
@@ -355,7 +364,7 @@ function sendConfirmation_(to) {
   MailApp.sendEmail({
     to,
     name: 'kirametki',
-    subject: '💖🌷 Thank you for your custom plush request ~ 🌷💖',
+    subject: 'Thank you for your custom plush request 💖',
     body: [review, '', lookOut, '', noReply, ignore].join('\n'),
     htmlBody: `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffe3f1" style="background:linear-gradient(135deg,#ffc4e1,#e3c8fa,#c9deff)">
@@ -400,7 +409,9 @@ function handleContest_(data) {
     throw new RequestError('invalid', 'The design image could not be read.');
   }
   const image = decodeImage_(data.design, 'design');
-  const fingerprint = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, data.design));
+  const signature = text_(data.signature);
+  const colors = decodeSignature_(signature);
+  if (!colors) throw new RequestError('invalid', 'The design could not be read. Refresh the page, then try again.');
 
   return withLock_(() => {
     const sheet = sheet_(ENTRIES_SHEET);
@@ -416,8 +427,11 @@ function handleContest_(data) {
       throw new RequestError('limit', `You've entered ${MAX_DESIGNS_PER_HANDLE} designs, which is the most each person can enter.`);
     }
     // The same picture twice would earn bonus entries without a new design.
-    if (hasDesign_(sheet, handle, fingerprint)) {
+    if (hasDesign_(sheet, handle, colors)) {
       throw new RequestError('duplicate', "You've already entered this design. Change it or make a new one to enter again.");
+    }
+    if (countRecentDesigns_(sheet, handle, new Date()) >= MAX_DESIGNS_IN_BURST) {
+      throw new RequestError('too_fast', `You're entering designs very quickly. Wait ${BURST_MINUTES} minutes, then try again.`);
     }
     checkDailyLimit_('contest', DAILY_CONTEST_LIMIT);
 
@@ -426,7 +440,7 @@ function handleContest_(data) {
     image.setName(`${String(entry).padStart(3, '0')} ${handle}.${extension}`);
     const file = subfolder_('Contest').createFile(image);
     try {
-      sheet.appendRow([entry, new Date(), safeCell_(handle), safeCell_(designName), file.getUrl(), safeCell_(fingerprint), data.submissionId]);
+      sheet.appendRow([entry, new Date(), safeCell_(handle), safeCell_(designName), file.getUrl(), safeCell_(signature), data.submissionId]);
     } catch (err) {
       file.setTrashed(true);
       throw err;
@@ -453,11 +467,31 @@ function countDesigns_(sheet, handle) {
     .filter((row) => normalizeHandle_(row[0]) === handle).length;
 }
 
-function hasDesign_(sheet, handle, fingerprint) {
+/** Designs this person entered in the last few minutes. */
+function countRecentDesigns_(sheet, handle, now) {
+  const rows = sheet.getLastRow() - 1;
+  if (rows < 1) return 0;
+  const since = now.getTime() - BURST_MINUTES * 60 * 1000;
+  return sheet.getRange(2, 1, rows, HANDLE_COLUMN).getValues()
+    .filter((row) => normalizeHandle_(row[HANDLE_COLUMN - 1]) === handle && row[1] instanceof Date && row[1].getTime() > since).length;
+}
+
+function hasDesign_(sheet, handle, colors) {
   const rows = sheet.getLastRow() - 1;
   if (rows < 1) return false;
   return sheet.getRange(2, 1, rows, FINGERPRINT_COLUMN).getValues()
-    .some((row) => row[FINGERPRINT_COLUMN - 1] === fingerprint && normalizeHandle_(row[HANDLE_COLUMN - 1]) === handle);
+    .filter((row) => normalizeHandle_(row[HANDLE_COLUMN - 1]) === handle)
+    .some((row) => {
+      const other = decodeSignature_(String(row[FINGERPRINT_COLUMN - 1]));
+      return !!other && other.every((value, i) => Math.abs(value - colors[i]) <= SAME_DESIGN_TOLERANCE);
+    });
+}
+
+/** The grid as numbers from 0 to 255, or null if it isn't one. */
+function decodeSignature_(signature) {
+  if (signature.length !== (SIGNATURE_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+$/.test(signature)) return null;
+  // Apps Script bytes are signed.
+  return Array.prototype.map.call(Utilities.base64Decode(signature), (b) => b & 0xff);
 }
 
 function bonusFor_(designs) {
@@ -495,6 +529,8 @@ function settingDate_(value, label) {
 
 /** Runs once a day from a trigger. One job failing doesn't stop the other. */
 function dailyCheck() {
+  // Left over from an account the script has moved away from.
+  if (Session.getEffectiveUser().getEmail() !== requiredProperty_('RUN_AS')) return;
   attempt_('Unsent requests', sendMissedRequests_);
   attempt_('Contest summary', sendContestSummary_);
 }
@@ -656,22 +692,38 @@ function subfolder_(name) {
 }
 
 // ---------------------------------------------------------------
-//  Setup. Run once from the editor. Safe to run again.
+//  Setup. Run once from the editor, signed in to the account that sends the
+//  emails and owns the Sheet. Safe to run again.
 // ---------------------------------------------------------------
 
 function setup() {
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('NOTIFY_EMAIL')) {
-    props.setProperty('NOTIFY_EMAIL', Session.getEffectiveUser().getEmail());
+  const me = Session.getEffectiveUser().getEmail();
+  // The script can belong to one account and run as another. Running this from
+  // the wrong one would point the live form at a Sheet it can't open.
+  const runAs = props.getProperty('RUN_AS');
+  if (runAs && runAs !== me) {
+    throw new Error(`Setup has to run as ${runAs}, but you're signed in as ${me}. To move to this account, delete the RUN_AS script property first.`);
   }
-  // Starts fresh if the folder or Sheet was deleted.
-  if (!isUsable_(props.getProperty('FOLDER_ID'), (id) => DriveApp.getFolderById(id))) {
+  props.setProperty('RUN_AS', me);
+  if (!props.getProperty('NOTIFY_EMAIL')) props.setProperty('NOTIFY_EMAIL', me);
+
+  // Starts fresh if the folder or Sheet was deleted or belongs to another account.
+  const folder = openFile_(props.getProperty('FOLDER_ID'), (id) => DriveApp.getFolderById(id));
+  if (!folder || !isOwnedBy_(folder, me)) {
     props.setProperty('FOLDER_ID', DriveApp.createFolder('Kirametki submissions').getId());
   }
-  if (!isUsable_(props.getProperty('SHEET_ID'), (id) => DriveApp.getFileById(id))) {
-    const created = SpreadsheetApp.create('Kirametki submissions');
-    props.setProperty('SHEET_ID', created.getId());
-    DriveApp.getFileById(created.getId()).moveTo(DriveApp.getFolderById(props.getProperty('FOLDER_ID')));
+  const file = openFile_(props.getProperty('SHEET_ID'), (id) => DriveApp.getFileById(id));
+  if (!file || !isOwnedBy_(file, me)) {
+    const home = DriveApp.getFolderById(props.getProperty('FOLDER_ID'));
+    if (file) {
+      // Shared from the account the script used before. Keep its rows and formatting.
+      props.setProperty('SHEET_ID', file.makeCopy(file.getName(), home).getId());
+    } else {
+      const created = SpreadsheetApp.create('Kirametki submissions');
+      props.setProperty('SHEET_ID', created.getId());
+      DriveApp.getFileById(created.getId()).moveTo(home);
+    }
   }
 
   const book = spreadsheet_();
@@ -724,13 +776,20 @@ function setup() {
   console.log(`Setup finished. Sheet: ${book.getUrl()}`);
 }
 
-function isUsable_(id, open) {
-  if (!id) return false;
+/** The file or folder, or null if it's missing, in the trash, or not shared with this account. */
+function openFile_(id, open) {
+  if (!id) return null;
   try {
-    return !open(id).isTrashed();
+    const file = open(id);
+    return file.isTrashed() ? null : file;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function isOwnedBy_(file, email) {
+  const owner = file.getOwner();
+  return !!owner && owner.getEmail() === email;
 }
 
 /** Groups handles the same way normalizeHandle_ does, including rows typed by hand. */

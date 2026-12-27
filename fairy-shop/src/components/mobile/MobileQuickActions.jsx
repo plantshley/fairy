@@ -6,6 +6,7 @@ export const MobileQuickActions = ({
   onRequest,
   fromForm = false, // They came from the customs form, so Request goes back to it.
   onContest,
+  capturing = null, // 'request' or 'contest' while its picture is being made.
   onUndo,
   onRedo,
   onClear,
@@ -26,7 +27,9 @@ export const MobileQuickActions = ({
     { id: 'undo', icon: '↩️', label: 'Undo', onClick: onUndo, disabled: !canUndo },
     { id: 'redo', icon: '↪️', label: 'Redo', onClick: onRedo, disabled: !canRedo },
     { id: 'clear', icon: '🗑️', label: 'Clear', onClick: onClear },
-  ];
+  ].map((action) => (capturing && ['request', 'contest'].includes(action.id)
+    ? { ...action, disabled: true, label: capturing === action.id ? 'Wait…' : action.label }
+    : action));
 
   return (
     <div

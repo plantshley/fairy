@@ -6,6 +6,8 @@ export const CONTEST_ENABLED = true;
 
 export const CONTEST_TITLE = "kirametki's 2.5k design contest";
 
+// Shown under "Contest rules" in the entry dialog. The 20-design limit
+// and the bonus entries are also set in apps-script/Code.gs, so change them in both places.
 export const CONTEST_RULES = [
   'Make your creature with the kirametki designer. You can enter up to 20 designs.',
   'The winning design is chosen by votes, and I make it for the winner.',

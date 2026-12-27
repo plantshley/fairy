@@ -5,7 +5,7 @@ import { getAssetPath } from './utils/assetPath';
 // Public by design: the script validates everything it receives.
 export const CUSTOMS_ENDPOINT =
   import.meta.env.VITE_CUSTOMS_ENDPOINT ||
-  'https://script.google.com/macros/s/AKfycbxlskzq-ye4tHl7e-_ZZN_E3uPVlnd5sX8NMw8y4X0__mvas5U5--eTnfrRSa0WPHQ/exec';
+  'https://script.google.com/macros/s/AKfycbzRt7NDWis2oihYdRGRN4oND3wwPToyhNbM3R_F-eShmeZyOePnYVjnNVBnfAko0gik/exec';
 
 // Shown only when sending fails.
 export const JOTFORM_URL = 'https://form.jotform.com/232175428265155';

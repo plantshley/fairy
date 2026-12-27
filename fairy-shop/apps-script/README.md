@@ -22,7 +22,7 @@ Use **Manage deployments** each time. **New deployment** creates a different URL
 
 1. Edit `Code.gs` here.
 2. Paste it into the editor and save.
-3. Repeat step 6 above.
+3. Repeat step 6 above, signed in to the account that sends the emails.
 
 Run **setup** again if you delete a tab, the Sheet, or the Drive folder, or if you change the setup code. It adds back what's missing and keeps the rest.
 
@@ -56,7 +56,11 @@ Open the **Settings** tab in the Sheet.
 
 Changes reach the site within about a minute. People with the Build page already open need to refresh to see them.
 
-To count a design sent by DM, add a row to **Contest entries** with the person's Instagram handle. **Contest tally** updates on its own: +10 for a person's first design and +1 for each one after, up to 20 designs. Sending the same design twice counts once.
+To count a design sent by DM, add a row to **Contest entries** with the person's Instagram handle. **Contest tally** updates on its own: +10 for a person's first design and +1 for each one after, up to 20 designs. The form refuses a design that person has already entered, even after zooming, panning, or switching to another window size.
+
+Each person can enter 20 designs. Someone who enters 3 within 2 minutes has to wait before entering more. To change these limits, edit `MAX_DESIGNS_PER_HANDLE`, `MAX_DESIGNS_IN_BURST`, and `BURST_MINUTES` at the top of `Code.gs`, then deploy a new version.
+
+To change the rules people see, edit `CONTEST_RULES` in `src/contestConfig.js`, then deploy the site.
 
 You get one summary email each morning that follows a day with new entries.
 
@@ -67,10 +71,18 @@ You get one summary email each morning that follows a day with new entries.
 
 ## Move to another Google account
 
-1. Follow the first-time setup in the new account, using **Deploy > New deployment > Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**.
-2. Put the new URL in `src/customsConfig.js` and deploy the site.
+Emails are sent from the account that deploys the script, and that account owns the Sheet and pictures. Google doesn't let an account outside the script owner's organization deploy it, so create the script again in the new account.
 
-Existing rows and photos stay in the old account until you move them.
+1. To keep your current rows and formatting, share the Sheet with the new account. Skip this to start with an empty Sheet.
+2. In the old script, open **Project Settings > Script Properties** and copy the values of `NOTIFY_EMAIL`, `SHEET_ID`, and `FOLDER_ID`.
+3. Signed in to only the new account, create a project at [script.google.com](https://script.google.com). Replace everything in the editor with the contents of `Code.gs`, then save.
+4. In the new project's **Project Settings**, check the time zone and add the three properties from step 2.
+5. Run **setup**. If the new account doesn't own the Sheet, setup copies it.
+6. Select **Deploy > New deployment > Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**.
+7. Put the new URL in `src/customsConfig.js` and deploy the site.
+8. When the live site works with the new URL, delete the old script project. Until then, you may get some daily emails twice.
+
+Pictures from earlier requests stay in the old account's Drive.
 
 ## If something looks wrong
 

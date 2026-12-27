@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Stage, Layer, Image as KonvaImage, Line, Transformer, Rect, Text, Group, Circle, Shape } from 'react-konva';
 import useImage from 'use-image';
@@ -22,7 +22,9 @@ import { ExportOptions } from '../components/ExportOptions';
 import { ContestEntryModal } from '../components/ContestEntryModal';
 import { CONTEST_ENABLED } from '../contestConfig';
 import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
-import { fetchOpenContest } from '../utils/customsApi';
+import { fetchOpenContest, lastKnownContest } from '../utils/customsApi';
+import { designSignature } from '../utils/designSignature';
+import { resizeDesign } from '../utils/resizeDesign';
 import { cameFromForm, savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
@@ -576,7 +578,7 @@ const BodyImage = ({ body, x, y, onClick, stageSize, bodySizeMultiplier, attache
 };
 
 // Individual draggable SVG image component with color filter
-const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stageSize, stageScale, stagePosition, currentTheme, onTransformStart, onDragStart, freeDrawMode, attachedLines = EMPTY_LINES, onTargetChange }) => {
+const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stageSize, stageScale, stagePosition, currentTheme, onTransformStart, onDragStart, locked, attachedLines = EMPTY_LINES, onTargetChange, viewGestureRef }) => {
   const shapeRef = useRef();
   const trRef = useRef();
   const [image] = useImage(object.svgPath);
@@ -792,16 +794,22 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
         scaleX={groupScaleX}
         scaleY={groupScaleY}
         rotation={object.rotation || 0}
-        draggable={!freeDrawMode}
-        onClick={freeDrawMode ? undefined : onSelect}
-        onTap={freeDrawMode ? undefined : onSelect}
-        onDragStart={freeDrawMode ? undefined : (e) => {
+        draggable={!locked}
+        onClick={locked ? undefined : onSelect}
+        onTap={locked ? undefined : onSelect}
+        onDragStart={locked ? undefined : (e) => {
           dragStartPos.current = { x: e.target.x(), y: e.target.y() };
           isDragging.current = false;
           if (onDragStart) onDragStart();
         }}
         onDragMove={(e) => {
-          if (freeDrawMode || !dragStartPos.current) return;
+          if (locked || !dragStartPos.current) return;
+          // A pinch can start with one finger on a part. Keep the part where it was.
+          if (viewGestureRef.current) {
+            e.target.position(dragStartPos.current);
+            isDragging.current = false;
+            return;
+          }
 
           const currentX = e.target.x();
           const currentY = e.target.y();
@@ -821,10 +829,10 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
           }
         }}
         onDragEnd={(e) => {
-          if (freeDrawMode) return;
+          if (locked) return;
 
-          // If drag didn't meet threshold, reset position and don't process as drag
-          if (!isDragging.current && dragStartPos.current) {
+          // If drag didn't meet threshold or turned into a pinch, reset position and don't process as drag
+          if ((!isDragging.current || viewGestureRef.current) && dragStartPos.current) {
             e.target.position(dragStartPos.current);
             dragStartPos.current = null;
             return;
@@ -893,7 +901,7 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
           height={croppedDimensions.height}
         />
       </Group>
-      {isSelected && !freeDrawMode && (
+      {isSelected && !locked && (
         <Transformer
           ref={trRef}
           borderStroke={currentTheme?.colors?.accentPrimary || '#ff9dda'}
@@ -930,6 +938,8 @@ const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89c
 export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange, onOpenAccessibility }) => {
   const pixel = currentTheme?.layout === 'pixel';
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
+  // The canvas size that parts and drawings are positioned for.
+  const designSizeRef = useRef(null);
   const [selectedBody, setSelectedBody] = useState(null);
   const [placedObjects, setPlacedObjects] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -949,9 +959,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [fromForm] = useState(cameFromForm);
   // { open, closes } while the design contest is running, otherwise null.
-  const [contest, setContest] = useState(null);
-  // { blob, url } of the design being entered while the contest dialog is open.
+  const [contest, setContest] = useState(() => (CONTEST_ENABLED ? lastKnownContest() : null));
+  // { blob, url, signature } of the design being entered while the contest dialog is open.
   const [contestDesign, setContestDesign] = useState(null);
+  // Which button is waiting on its picture: 'request', 'contest', or null.
+  const [capturing, setCapturing] = useState(null);
+  const capturingRef = useRef(false);
   // id ('body' or object id) -> target descriptor, kept current by BodyImage
   // and DraggableImage. A ref because it is only read inside event handlers.
   const attachTargetsRef = useRef(new Map());
@@ -990,6 +1003,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [isPanning, setIsPanning] = useState(false);
   const [spacePressed, setSpacePressed] = useState(false);
   const [panMode, setPanMode] = useState(false);
+  // Parts can't be selected or moved while drawing or moving the view.
+  const partsLocked = freeDrawMode || panMode || spacePressed || isPanning;
+  // True from when a second finger touches the canvas until the next new touch.
+  const viewGestureRef = useRef(false);
+  const panModeRef = useRef(false);
 
   // Mobile bottom sheet state (the sheet owns its own drag position internally)
   const [isMobileLayout, setIsMobileLayout] = useState(false);
@@ -1070,6 +1088,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         // after a browser refresh.
         if (Array.isArray(state.history)) setHistory(state.history);
         if (Array.isArray(state.redoHistory)) setRedoHistory(state.redoHistory);
+        // Designs saved before this was stored open as they are.
+        designSizeRef.current = state.stageSize?.width && state.stageSize?.height ? state.stageSize : null;
         // Don't restore zoom/pan state to avoid duplication bug
         // Always start with default zoom/pan
       }
@@ -1112,6 +1132,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         placedObjects,
         lines,
         bodySizeMultiplier,
+        stageSize,
         currentColor,
         brushSize,
         recentColors,
@@ -1163,10 +1184,20 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           initialHeight = window.innerHeight - 200;
         }
 
-        setStageSize({
+        const size = {
           width: Math.min(containerWidth - frameInset, 800),
           height: Math.max(initialHeight, 400),
-        });
+        };
+        const from = designSizeRef.current;
+        if (from && (from.width !== size.width || from.height !== size.height)) {
+          const { resizeObjects, resizeLines, resizeHistory } = resizeDesign(from, size);
+          setPlacedObjects(resizeObjects);
+          setLines(resizeLines);
+          setHistory(resizeHistory);
+          setRedoHistory(resizeHistory);
+        }
+        designSizeRef.current = size;
+        setStageSize(size);
       }
     };
 
@@ -1650,7 +1681,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   useEffect(() => {
     stageScaleRef.current = stageScale;
     stagePositionRef.current = stagePosition;
-  }, [stageScale, stagePosition]);
+    panModeRef.current = panMode;
+  }, [stageScale, stagePosition, panMode]);
 
   // Improved touch gestures: simultaneous pinch-to-zoom and two-finger pan using refs for smooth performance
   useEffect(() => {
@@ -1673,6 +1705,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
     const handleTouchStart = (e) => {
       const touches = e.touches;
+      viewGestureRef.current = touches.length > 1;
+      if (panModeRef.current && touches.length === 1) {
+        lastCenter = { x: touches[0].clientX, y: touches[0].clientY };
+      }
       if (touches && touches.length === 2) {
         e.preventDefault();
         e.stopPropagation();
@@ -1688,6 +1724,20 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
     const handleTouchMove = (e) => {
       const touches = e.touches;
+
+      // Hand tool: one finger moves the view.
+      if (panModeRef.current && touches.length === 1 && lastCenter && !viewGestureRef.current) {
+        e.preventDefault();
+        const point = { x: touches[0].clientX, y: touches[0].clientY };
+        const newPos = {
+          x: stagePositionRef.current.x + point.x - lastCenter.x,
+          y: stagePositionRef.current.y + point.y - lastCenter.y,
+        };
+        stagePositionRef.current = newPos;
+        setStagePosition(newPos);
+        lastCenter = point;
+        return;
+      }
 
       if (touches && touches.length === 2) {
         e.preventDefault();
@@ -2258,11 +2308,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
 
-  // PNG of the creature for sending, or null (after telling the user why).
-  const captureCreature = async (background) => {
+  // { blob, canvas } of the creature for sending, or null (after telling the
+  // user why). Ignores extra clicks: each would open its own dialog later.
+  const captureCreature = async (background, button) => {
+    if (capturingRef.current) return null;
+    capturingRef.current = true;
+    setCapturing(button);
     const artworkReady = () =>
       stageRef.current.getLayers().slice(0, -1).every(layer => layer.find('Image').every(node => node.image()));
     try {
+      // Drawing the picture blocks the page, so let the button change first.
+      await new Promise(resolve => setTimeout(resolve, 50));
+      if (!stageRef.current) return null; // They left the page.
       // Artwork still loading would be missing from the picture.
       const deadline = Date.now() + 10000;
       while (!isEmpty && !artworkReady()) {
@@ -2273,12 +2330,27 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         await new Promise(resolve => setTimeout(resolve, 100));
         if (!stageRef.current) return null; // They left the page.
       }
-      const canvas = isEmpty ? null : renderCreatureCanvas(background, IMAGE_MAX_EDGE);
-      if (canvas) return await canvasToBlob(canvas, 'image/png');
+      // Drawn without zoom or pan, so the same design always gives the same picture.
+      const stage = stageRef.current;
+      const scale = stage.scale();
+      const position = stage.position();
+      stage.scale({ x: 1, y: 1 });
+      stage.position({ x: 0, y: 0 });
+      let canvas;
+      try {
+        canvas = isEmpty ? null : renderCreatureCanvas(background, IMAGE_MAX_EDGE);
+      } finally {
+        stage.scale(scale);
+        stage.position(position);
+      }
+      if (canvas) return { blob: await canvasToBlob(canvas, 'image/png'), canvas };
       alert('Your canvas is empty. Add something to your creature first.');
     } catch (e) {
       console.error('Failed to capture creature:', e);
       alert('Your creature image could not be created. Please try again.');
+    } finally {
+      capturingRef.current = false;
+      setCapturing(null);
     }
     return null;
   };
@@ -2289,13 +2361,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       if (window.confirm('Your canvas is empty, so there’s no design to save. Return to the form anyway?')) onTabChange('customs');
       return;
     }
-    const blob = await captureCreature('white');
-    if (!blob) return;
+    const captured = await captureCreature('white', 'request');
+    if (!captured) return;
     // Leaving this page clears the canvas, so save the design first.
     const saved = persistDesign();
     if (!saved && !window.confirm('Your design could not be saved, so you won’t be able to edit it after leaving this page. Continue?')) return;
     setPendingDesign({
-      blob,
+      blob: captured.blob,
       bodyShape: bodyShapeForBuilderId(selectedBody?.id),
       builderState: saved ? savedBuilderState() : null,
     });
@@ -2304,9 +2376,17 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleEnterContest = async () => {
-    const blob = await captureCreature('transparent');
-    if (blob) setContestDesign({ blob, url: URL.createObjectURL(blob) });
+    const captured = await captureCreature('transparent', 'contest');
+    if (!captured) return;
+    const { blob, canvas } = captured;
+    setContestDesign({ blob, url: URL.createObjectURL(blob), signature: designSignature(canvas) });
   };
+
+  const contestCloses = contest?.closes && new Date(contest.closes).toLocaleString(undefined, {
+    month: 'short', day: 'numeric', ...(!isMobileLayout && { hour: 'numeric', minute: '2-digit' }),
+  });
+  let contestLabel = isMobileLayout ? '' : 'design contest open: ';
+  if (contestCloses) contestLabel = `${isMobileLayout ? 'open' : 'design contest open'} until ${contestCloses}: `;
 
   const closeContest = () => {
     if (contestDesign) URL.revokeObjectURL(contestDesign.url);
@@ -2358,24 +2438,32 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         </p>
       )}
 
-      {contest && (
-        <div
-          className={`backdrop-blur-md relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl text-center text-xs sm:text-sm ${isMobileLayout ? 'mb-1 py-1.5 pl-14 pr-3' : 'mb-3 py-2 px-4'}`}
-          style={{
-            color: 'var(--text-primary)',
-            backgroundColor: currentTheme?.isDark ? 'rgba(42, 16, 53, 0.9)' : 'rgba(255, 255, 255, 0.9)',
-          }}
-        >
-          {/* The theme creature overlaps the left edge on phones, hence the padding and shorter text. */}
-          <span>
-            🏆 {isMobileLayout ? 'Open' : 'Design contest open'}
-            {contest.closes && ` until ${new Date(contest.closes).toLocaleString(undefined, {
-              month: 'short', day: 'numeric', ...(!isMobileLayout && { hour: 'numeric', minute: '2-digit' }),
-            })}`}
-          </span>
-          <button type="button" className="font-bold underline" onClick={handleEnterContest}>Enter design contest</button>
-        </div>
-      )}
+      <AnimatePresence>
+        {contest && (
+          // Room opens up first, then the text fades in.
+          <motion.div
+            className="relative z-10 overflow-hidden"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto', transition: { height: { delay: 0.3, duration: 0.4 }, opacity: { delay: 0.6, duration: 0.9 } } }}
+            exit={{ opacity: 0, height: 0, transition: { duration: 0.4 } }}
+          >
+            {/* The theme creature overlaps the left edge on phones, hence the padding and shorter text. */}
+            <p
+              className={`rounded-2xl text-center text-xs sm:text-sm ${isMobileLayout ? 'mb-1 py-1.5 pl-14 pr-3' : 'mb-3 py-2 px-4'}`}
+              style={{
+                color: 'var(--text-primary)',
+                backgroundColor: currentTheme?.isDark ? 'rgba(42, 16, 53, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+              }}
+            >
+              ₊˚⊹ {contestLabel}
+              <button type="button" className="font-bold underline py-1" onClick={handleEnterContest} aria-disabled={!!capturing}>
+                {capturing === 'contest' ? 'getting your design ready…' : 'enter design contest'}
+              </button>
+              {' '}⊹˚₊
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex flex-col landscape:flex-row lg:flex-row landscape:items-stretch lg:items-stretch gap-4 w-full max-w-7xl flex-1 min-h-0">
         {/* Left Control Panel - hidden on mobile when using bottom sheet */}
@@ -2825,8 +2913,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 color: 'white',
               }}
               onClick={handleRequestCreature}
+              aria-disabled={!!capturing}
             >
-              {fromForm ? '💐 Save & return to form' : '💐 Request this creature'}
+              {capturing === 'request' ? '💐 Getting your creature ready…' : fromForm ? '💐 Save & return to form' : '💐 Request this creature'}
             </button>
             <button
               className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
@@ -2882,8 +2971,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               onMouseDown={handleStageMouseDown}
               onMousemove={handleStageMouseMove}
               onMouseup={handleStageMouseUp}
-              onTouchStart={handleMouseDown}
-              onTouchMove={handleMouseMove}
+              onTouchStart={panMode ? undefined : handleMouseDown}
+              onTouchMove={panMode ? undefined : handleMouseMove}
               onTouchEnd={handleMouseUp}
               style={{
                 background: currentTheme?.id === 'midnightVelvetMeadow' ? '#1a0a1f' : '#f0f0f0',
@@ -2908,7 +2997,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       onDelete={() => removeObject(obj.id)}
                       onTransformStart={handleTransformStart}
                       onDragStart={handleDragStart}
-                      freeDrawMode={freeDrawMode}
+                      locked={partsLocked}
+                      viewGestureRef={viewGestureRef}
                       attachedLines={attachedLinesByTarget.get(obj.id)}
                       onTargetChange={handleTargetChange}
                       stageSize={stageSize}
@@ -3021,7 +3111,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                           onDelete={() => removeObject(obj.id)}
                           onTransformStart={handleTransformStart}
                           onDragStart={handleDragStart}
-                          freeDrawMode={freeDrawMode}
+                          locked={partsLocked}
+                          viewGestureRef={viewGestureRef}
                           attachedLines={attachedLinesByTarget.get(obj.id)}
                           onTargetChange={handleTargetChange}
                           stageSize={stageSize}
@@ -3728,6 +3819,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             onSave={handleSaveDesign}
             onRequest={handleRequestCreature}
             fromForm={fromForm}
+            capturing={capturing}
             onContest={contest ? handleEnterContest : undefined}
             onUndo={handleUndo}
             onRedo={handleRedo}

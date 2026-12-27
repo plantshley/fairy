@@ -18,7 +18,7 @@ const loadHandle = () => {
   }
 };
 
-// design: { blob, url }. The opener owns the URL and revokes it after closing.
+// design: { blob, url, signature }. The opener owns the URL and revokes it after closing.
 export const ContestEntryModal = ({ design, theme, onClose }) => {
   const [handle, setHandle] = useState(loadHandle);
   const [designName, setDesignName] = useState('');
@@ -86,6 +86,7 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
         designName,
         agreed,
         design: await blobToBase64(design.blob),
+        signature: design.signature,
       });
       try {
         localStorage.setItem(HANDLE_KEY, handle.trim());
@@ -164,7 +165,7 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
 
             <div id="contest-error" role="alert">{error && <p className="cform-error">{error}</p>}</div>
             <button type="submit" className="cform-submit" disabled={sending}>{sending ? 'Sending…' : 'Enter this design'}</button>
-            <button type="button" className="cform-link" onClick={onClose} disabled={sending}>Cancel</button>
+            <button type="button" className="cform-button" onClick={onClose} disabled={sending}>Cancel</button>
           </form>
         )}
       </div>

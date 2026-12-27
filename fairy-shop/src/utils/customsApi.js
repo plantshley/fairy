@@ -40,11 +40,35 @@ export const sendSubmission = async (payload) => {
   return result;
 };
 
+// The script takes a few seconds to answer, so the last answer is kept to show
+// the contest right away on later visits.
+const CONTEST_KEY = 'fairy-contest-open';
+
+export const lastKnownContest = () => {
+  try {
+    const contest = JSON.parse(localStorage.getItem(CONTEST_KEY));
+    return contest?.open && !(contest.closes && new Date(contest.closes) <= new Date()) ? contest : null;
+  } catch {
+    return null;
+  }
+};
+
+const rememberContest = (contest) => {
+  try {
+    if (contest) localStorage.setItem(CONTEST_KEY, JSON.stringify(contest));
+    else localStorage.removeItem(CONTEST_KEY);
+  } catch {
+    // It just won't show as quickly next time.
+  }
+};
+
 // Null when the contest is closed or the check fails.
 export const fetchOpenContest = async () => {
   try {
     const result = await request({ method: 'GET' }, STATUS_TIMEOUT_MS);
-    return result?.ok && result.contest?.open ? result.contest : null;
+    const contest = result?.ok && result.contest?.open ? result.contest : null;
+    rememberContest(contest);
+    return contest;
   } catch {
     return null;
   }

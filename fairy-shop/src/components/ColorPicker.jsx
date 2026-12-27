@@ -62,6 +62,16 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
           },
         });
 
+        // Pickr checks for room against the whole page, so on a page taller
+        // than the screen the popup can open past the bottom edge. Check
+        // against the screen instead.
+        const popup = pickr._nanopop;
+        if (popup) {
+          const update = popup.update;
+          popup.update = (options) =>
+            update({ ...options, container: new DOMRect(0, 0, window.innerWidth, window.innerHeight) });
+        }
+
         // Track whether the user actually interacted with the picker
         let userChanged = false;
         let colorChanged = false;
