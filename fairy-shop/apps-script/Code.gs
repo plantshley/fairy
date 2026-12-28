@@ -422,20 +422,19 @@ function sendConfirmation_(to, siteTheme) {
   });
   const review = 'After I review and accept your submission, I will contact you with design sketches and a price estimate (^_^)';
   const lookOut = 'Look out for a DM from @kirametki on Instagram or an email from me ~ 💕';
-  const noReply = "♡ Please don't reply to this email ♡";
-  const ignore = "If you didn't send a request, you can ignore this email :3";
+  const ignore = "♡ If you didn't send a request, you can ignore this email :3 ♡";
   const theme = emailTheme_(siteTheme);
   MailApp.sendEmail({
     to,
     name: 'kirametki',
     subject: 'Thank you for your custom plush request 💖',
-    body: [review, '', lookOut, '', noReply, ignore].join('\n'),
+    body: [review, '', lookOut, '', ignore].join('\n'),
     htmlBody: emailPage_(theme, {
       image: `confirmation-${theme.id}`,
       alt: 'i got your request!',
       width: 480,
       content: `<p style="margin:18px 0">${review}</p>${emailPanel_(theme, lookOut, 'center')}`,
-      footer: `${noReply}<br>${ignore}`,
+      footer: ignore.replace(', ', ',<br>'),
     }),
   });
 }
