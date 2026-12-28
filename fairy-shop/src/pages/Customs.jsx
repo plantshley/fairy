@@ -5,7 +5,7 @@ import { useCustomsForm } from '../hooks/useCustomsForm';
 
 // Opened from the Customs Form card on the Links page; it has no nav tab.
 export const Customs = ({ currentTheme, onTabChange }) => {
-  const form = useCustomsForm();
+  const form = useCustomsForm(currentTheme?.id);
 
   return (
     <motion.div

@@ -58,11 +58,23 @@ Changes reach the site within about a minute. People with the Build page already
 
 To count a design sent by DM, add a row to **Contest entries** with the person's Instagram handle. **Contest tally** updates on its own: +10 for a person's first design and +1 for each one after, up to 20 designs. The form refuses a design that person has already entered, even after zooming, panning, or switching to another window size.
 
+Entry numbers keep going up even if you delete rows, so a number is never used twice. To start again at #1 after testing, delete the test rows from **Contest entries**, then open **Project Settings > Script Properties** in the script editor and delete `LAST_ENTRY`.
+
 Each person can enter 20 designs. Someone who enters 3 within 2 minutes has to wait before entering more. To change these limits, edit `MAX_DESIGNS_PER_HANDLE`, `MAX_DESIGNS_IN_BURST`, and `BURST_MINUTES` at the top of `Code.gs`, then deploy a new version.
 
 To change the rules people see, edit `CONTEST_RULES` in `src/contestConfig.js`, then deploy the site.
 
 You get one summary email each morning that follows a day with new entries.
+
+## Change how emails look
+
+Confirmations match the site theme the person was using. Your own emails use Twinkle Fairy Dream.
+
+- **Colors, borders, and emojis:** edit `EMAIL_THEMES` in `Code.gs`, then deploy a new version. A new site theme needs an entry here with the same ID as in `src/themes.js`, and a `confirmation-<theme ID>.png` heading. Until then, its confirmations use Twinkle Fairy Dream.
+- **Headings:** these are pictures in `public/email`, because Gmail doesn't show the site's fonts. To change the wording, replace the picture, deploy the site, and update the matching `alt` text in `Code.gs`.
+- **Fonts:** the rest of the text uses the site's body font in apps that load web fonts, like Apple Mail. In Gmail, it uses the closest font on the reader's device.
+
+Emails load pictures from the live site, so deploy the site before the script when you add one. Renaming or deleting a picture also removes it from emails you've already sent.
 
 ## Change where emails go
 

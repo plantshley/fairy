@@ -86,6 +86,70 @@ const ENTRIES_HEADERS = ['Entry', 'Submitted', 'Instagram handle', 'Design name'
 const HANDLE_COLUMN = 3;
 const FINGERPRINT_COLUMN = 6;
 
+// ---------------------------------------------------------------
+//  Email looks
+// ---------------------------------------------------------------
+
+// Emails load their pictures from the live site (public/email and public/pixel).
+const SITE_URL = 'https://plantshley.github.io/fairy/';
+
+// The look of the emails sent to the owner, and of confirmations when the site
+// theme is unknown. The owner's headings are drawn in this theme's colors.
+const DEFAULT_EMAIL_THEME = 'twinkleFairyDream';
+
+// One look per site theme, keyed by the IDs in src/themes.js. The colors are
+// close to the site's, but dark enough to read. pageColor shows in email apps
+// that drop gradients.
+const EMAIL_THEMES = {
+  twinkleFairyDream: {
+    page: 'linear-gradient(135deg,#ffc4e1,#e3c8fa,#c9deff)', pageColor: '#ffe3f1',
+    card: '#ffffff', border: '3px dashed #ffb3dc', radius: 28,
+    text: '#7a3f79', muted: '#8a5c8e', accent: '#c0288a', deco: '#b58ae8', panel: '#fff0f8', button: '#c0288a', buttonText: '#ffffff',
+    emojis: '🌸🧶🦋', decoTop: '˚ ༘♡ ⋆｡˚ ✧˖° ♡ °˖✧ ˚｡⋆ ♡ ༘ ˚', decoBottom: '⋆˚✿˖° ♡ °˖✿˚⋆',
+  },
+  glitterGroovyRainbow: {
+    page: 'linear-gradient(135deg,#ff3399,#ff9933,#ffdd00,#00d4ff,#5599ff,#aa66ff,#ff3399)', pageColor: '#ffdd00',
+    card: '#ffffff', border: '4px dotted #ff50a8', radius: 28,
+    text: '#3a0091', muted: '#6b3fa8', accent: '#c400bd', deco: '#ff50a8', panel: '#fff8cc', button: '#c400bd', buttonText: '#ffffff',
+    emojis: '🌈🧶🦄', decoTop: '★ ✦ ☆ ✧ ❈ ✧ ☆ ✦ ★', decoBottom: '✧ ☆ ✦ ★ ✦ ☆ ✧',
+  },
+  celestialAngelicClouds: {
+    page: 'linear-gradient(135deg,#fff8f0,#ffe8d6,#ffd4b8)', pageColor: '#ffe8d6',
+    card: '#fffdfa', border: '3px double #e8c4a0', radius: 28,
+    text: '#75604a', muted: '#836c50', accent: '#96653a', deco: '#d9ae86', panel: '#fff3e6', button: '#96653a', buttonText: '#ffffff',
+    emojis: '☁️🧶🕊️', decoTop: '⋆｡°✩ ✧･ﾟ ☁︎ ･ﾟ✧ ✩°｡⋆', decoBottom: '⋆⁺₊⋆ ☁︎ ⋆₊⁺⋆',
+  },
+  crystalSeasideGarden: {
+    page: 'linear-gradient(135deg,#d4f1f4,#b8e6f0,#c5bfe6)', pageColor: '#b8e6f0',
+    card: '#ffffff', border: '3px dashed #7cc6d9', radius: 28,
+    text: '#3f606d', muted: '#557583', accent: '#6a5aa8', deco: '#63b3c9', panel: '#eaf8fb', button: '#6a5aa8', buttonText: '#ffffff',
+    emojis: '🐚🧶🫧', decoTop: '･ﾟ･｡ ⋆｡°✩ ～ ♡ ～ ✩°｡⋆ ｡･ﾟ･', decoBottom: '｡ﾟ･ ✧ ♡ ✧ ･ﾟ｡',
+  },
+  midnightVelvetMeadow: {
+    page: 'linear-gradient(135deg,#a700a7,#650087,#9a0033)', pageColor: '#650087',
+    card: '#2a1035', border: '2px solid #c500b4', radius: 28,
+    text: '#f0cbe5', muted: '#cba5c2', accent: '#ff8fd0', deco: '#d57da0', panel: '#411a50', button: '#ff8fd0', buttonText: '#2a1035',
+    emojis: '🌙🧶🦇', decoTop: '✧˖° ⋆｡°✩ ･ﾟ✧ ･ﾟ ✩°｡⋆ °˖✧', decoBottom: '⋆｡°✩ ✧ ✩°｡⋆',
+  },
+  sweetCherryLove: {
+    page: 'linear-gradient(135deg,#ffafbe,#ff8ba3,#ff95ca)', pageColor: '#ffafbe',
+    card: '#fffafb', border: '3px dashed #ff82ba', radius: 28,
+    text: '#a81d47', muted: '#b0476c', accent: '#d01f45', deco: '#ff82ba', panel: '#ffe9ef', button: '#d01f45', buttonText: '#ffffff',
+    emojis: '🍒🧶🎀', decoTop: '♡₊˚ ˚₊‧꒰ა ♡ ໒꒱ ‧₊˚ ˚₊♡', decoBottom: '♡₊˚ 🍓 ˚₊♡',
+  },
+  // A pixel window, like the site's pixel pages.
+  pixelPegasusOasis: {
+    page: 'linear-gradient(135deg,#f7f088,#f87bf2,#a8e0ff)', pageColor: '#f8b8f2',
+    card: '#ffffff', border: '3px solid #5a1f6b', radius: 0,
+    text: '#5a1f6b', muted: '#7a3f9b', accent: '#c2177a', deco: '#ff5aaf', panel: '#ffe0ec', button: '#5a1f6b', buttonText: '#ffffff',
+    title: '♡ kirametki customs ♡', topImage: 'pixel/icons/kuromi.gif', divider: 'pixel/dividers/cutie-stars.gif',
+  },
+};
+
+// The site's body font shows in apps that load web fonts, like Apple Mail. Gmail
+// doesn't, so it uses the next one the reader has. Headings are pictures instead.
+const EMAIL_FONT = "'JetBrains Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace";
+
 const EMAIL_PATTERN = /^[^\s@<>,;:"()]+@[^\s@<>,;:"()]+\.[^\s@<>,;:"()]{2,}$/;
 
 // An expected problem whose message is safe to show the visitor.
@@ -203,7 +267,7 @@ function handleCustoms_(data) {
 
   // The request is safely stored, so email problems are logged, not returned.
   const statuses = [attempt_('Notification', () => sendCustomsEmail_(request, images, saved.folderUrl))];
-  if (confirmTo) statuses.push(attempt_('Confirmation', () => sendConfirmation_(confirmTo)));
+  if (confirmTo) statuses.push(attempt_('Confirmation', () => sendConfirmation_(confirmTo, data.siteTheme)));
   try {
     const sheet = sheet_(CUSTOMS_SHEET);
     const row = findRow_(sheet, CUSTOMS_HEADERS.length, data.submissionId);
@@ -304,12 +368,14 @@ function decodeImage_(base64, name) {
 }
 
 function sendCustomsEmail_(request, images, folderUrl) {
+  const theme = emailTheme_(DEFAULT_EMAIL_THEME);
   const sections = [{ title: '', values: request.shared, fields: SHARED_FIELDS }].concat(
     request.creatures.map((creature, i) => ({
       title: request.creatures.length > 1 ? `Creature ${i + 1}` : '',
       values: creature,
       fields: CREATURE_FIELDS,
     })));
+  const tdStyle = `padding:5px 0;vertical-align:top;font-family:${EMAIL_FONT};font-size:14px;line-height:1.5`;
   const answered = (section) => section.fields.filter((f) => section.values[f.key]);
 
   const cell = (field, value) => {
@@ -319,25 +385,23 @@ function sendCustomsEmail_(request, images, folderUrl) {
       `<span style="display:inline-block;width:14px;height:14px;border:1px solid #999;border-radius:7px;vertical-align:middle;background:${hex}"></span> ${hex}`);
   };
   const html = sections.map((section) =>
-    (section.title ? `<h3 style="margin:18px 0 4px;color:#d946a6">♡ ${section.title}</h3>` : '')
-    + '<table style="font-size:14px;border-collapse:collapse">'
-    + answered(section).map((f) =>
-      `<tr><td style="padding:6px 12px 6px 0;vertical-align:top;color:#8b4f8a"><b>${escapeHtml_(f.label)}</b></td>`
-      + `<td style="padding:6px 0;white-space:pre-wrap">${cell(f, section.values[f.key])}</td></tr>`).join('')
-    + '</table>').join('');
+    emailPanel_(theme, (section.title ? `<div style="padding-bottom:4px;font-size:16px;font-weight:bold;color:${theme.accent}">${section.title.toLowerCase()} ♡</div>` : '')
+      + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+      + answered(section).map((f) =>
+        `<tr><td width="38%" style="${tdStyle};padding-right:12px;color:${theme.accent}"><b>${escapeHtml_(f.label.toLowerCase())}</b></td>`
+        + `<td style="${tdStyle};color:${theme.text};white-space:pre-wrap;word-break:break-word">${cell(f, section.values[f.key])}</td></tr>`).join('')
+      + '</table>')).join('');
   const text = sections.map((section) =>
     (section.title ? [`\n${section.title}`] : [])
       .concat(answered(section).map((f) => `${f.label}: ${section.values[f.key]}`)).join('\n'));
-  const links = [
-    folderUrl ? `<a href="${escapeHtml_(folderUrl)}">Photos in Drive</a>` : '',
-    `<a href="${escapeHtml_(spreadsheet_().getUrl())}">All requests</a>`,
-  ].filter(Boolean).join(' | ');
+  const buttons = (folderUrl ? emailButton_(theme, folderUrl, 'photos in drive') : '')
+    + emailButton_(theme, spreadsheet_().getUrl(), 'all requests');
 
   const message = {
     to: notifyEmail_(),
     subject: `Customs request: ${request.shared.name} (${summary_(request)})`.replace(/[\r\n]+/g, ' '),
     body: text.concat(folderUrl ? [`\nPhotos: ${folderUrl}`] : []).join('\n'),
-    htmlBody: `<div style="font-family:sans-serif">${html}<p>${links}</p></div>`,
+    htmlBody: emailPage_(theme, { image: 'new-request', alt: 'new custom request!', width: 560, content: html + buttons }),
     attachments: images,
     name: 'Customs form',
   };
@@ -348,8 +412,9 @@ function sendCustomsEmail_(request, images, folderUrl) {
 /**
  * Fixed wording only. Anyone can type any address into the form, so including
  * their text would let the form send a stranger's message to someone else.
+ * siteTheme only picks one of the looks above.
  */
-function sendConfirmation_(to) {
+function sendConfirmation_(to, siteTheme) {
   withLock_(() => {
     checkDailyLimit_('confirmations', DAILY_CONFIRMATION_LIMIT);
     if (MailApp.getRemainingDailyQuota() <= RESERVED_EMAILS) throw new Error('daily email limit is almost used up');
@@ -359,30 +424,68 @@ function sendConfirmation_(to) {
   const lookOut = 'Look out for a DM from @kirametki on Instagram or an email from me ~ 💕';
   const noReply = "♡ Please don't reply to this email ♡";
   const ignore = "If you didn't send a request, you can ignore this email :3";
-  // Email apps ignore most CSS, so this uses a table and inline styles. The
-  // bgcolor values show in apps that drop gradients.
+  const theme = emailTheme_(siteTheme);
   MailApp.sendEmail({
     to,
     name: 'kirametki',
     subject: 'Thank you for your custom plush request 💖',
     body: [review, '', lookOut, '', noReply, ignore].join('\n'),
-    htmlBody: `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffe3f1" style="background:linear-gradient(135deg,#ffc4e1,#e3c8fa,#c9deff)">
+    htmlBody: emailPage_(theme, {
+      image: `confirmation-${theme.id}`,
+      alt: 'i got your request!',
+      width: 480,
+      content: `<p style="margin:18px 0">${review}</p>${emailPanel_(theme, lookOut, 'center')}`,
+      footer: `${noReply}<br>${ignore}`,
+    }),
+  });
+}
+
+// Email apps ignore most CSS, so these use tables and inline styles.
+
+function emailTheme_(id) {
+  const known = typeof id === 'string' && Object.prototype.hasOwnProperty.call(EMAIL_THEMES, id) ? id : DEFAULT_EMAIL_THEME;
+  return Object.assign({ id: known }, EMAIL_THEMES[known]);
+}
+
+/** image: a heading picture in public/email. alt shows when pictures are off. */
+function emailPage_(theme, { image, alt, width, content, footer = '' }) {
+  // Outlook ignores sizes in styles, so size is also set as an attribute.
+  const picture = (path, size, style, text = '') => `<img src="${SITE_URL}${path}" alt="${text}" ${size} style="${style}">`;
+  const divider = (deco) => (theme.divider
+    ? `<div style="padding:6px 0">${picture(theme.divider, '', 'max-width:100%')}</div>`
+    : `<div style="font-family:sans-serif;color:${theme.deco}">${deco}</div>`);
+  const top = theme.topImage ? picture(theme.topImage, 'height="32"', 'height:32px') : theme.emojis;
+  const titleBar = theme.title
+    ? `<tr><td bgcolor="${theme.button}" style="padding:7px 12px;font-family:Silkscreen,${EMAIL_FONT};font-size:12px;color:${theme.buttonText}">${theme.title}</td></tr>`
+    : '';
+  return `
+<style>@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Silkscreen&display=swap');</style>
+<!--[if mso]><style>td, div, p, a { font-family: Consolas, monospace !important; }</style><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${theme.pageColor}" style="background:${theme.page}">
 <tr><td align="center" style="padding:32px 14px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:480px;border:3px dashed #ffb3dc;border-radius:28px">
-  <tr><td align="center" style="padding:30px 26px;font-family:'Trebuchet MS',Verdana,sans-serif;font-size:15px;line-height:1.7;color:#7a3f79">
-    <div style="font-size:30px;line-height:1.3">🌸🧶🦋</div>
-    <div style="padding:8px 0 2px;font-size:22px;font-weight:bold;color:#d13c9b">I got your request!</div>
-    <div style="color:#b58ae8">˚ ༘♡ ⋆｡˚ ✧˖° ♡ °˖✧ ˚｡⋆ ♡ ༘ ˚</div>
-    <p style="margin:18px 0">${review}</p>
-    <p style="margin:18px 0;padding:14px 16px;background-color:#fff0f8;border-radius:18px">${lookOut}</p>
-    <div style="color:#b58ae8">⋆˚✿˖° ♡ °˖✿˚⋆</div>
-    <p style="margin:16px 0 0;font-size:12px;color:#96689a">${noReply}<br>${ignore}</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${theme.card}" style="max-width:${width}px;border:${theme.border};border-radius:${theme.radius}px">
+  ${titleBar}
+  <tr><td align="center" style="padding:28px 22px;font-family:${EMAIL_FONT};font-size:14px;line-height:1.7;color:${theme.text}">
+    <div style="font-size:30px;line-height:1.3">${top}</div>
+    <div style="padding:10px 0 6px">${picture(`email/${image}.png`, 'width="300"', `width:300px;max-width:100%;height:auto;font-size:22px;font-weight:bold;color:${theme.accent}`, alt)}</div>
+    ${divider(theme.decoTop)}
+    ${content}
+    <div style="padding-top:10px">${divider(theme.decoBottom)}</div>
+    ${footer ? `<p style="margin:16px 0 0;font-size:12px;color:${theme.muted}">${footer}</p>` : ''}
   </td></tr>
   </table>
 </td></tr>
-</table>`,
-  });
+</table>`;
+}
+
+function emailPanel_(theme, html, align = 'left') {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border-collapse:separate">'
+    + `<tr><td align="${align}" bgcolor="${theme.panel}" style="padding:14px 16px;border-radius:${theme.radius && 18}px;font-family:${EMAIL_FONT};font-size:14px;line-height:1.7;color:${theme.text}">${html}</td></tr></table>`;
+}
+
+function emailButton_(theme, url, label) {
+  return `<a href="${escapeHtml_(url)}" style="display:inline-block;margin:4px;padding:10px 20px;border-radius:${theme.radius}px;`
+    + `background-color:${theme.button};color:${theme.buttonText};font-weight:bold;text-decoration:none">${label}</a> `;
 }
 
 function attempt_(label, send) {
@@ -445,6 +548,7 @@ function handleContest_(data) {
       file.setTrashed(true);
       throw err;
     }
+    PropertiesService.getScriptProperties().setProperty('LAST_ENTRY', String(entry));
     countOne_('contest');
     return { ok: true, entry, designs: designs + 1, bonus: bonusFor_(designs + 1) };
   });
@@ -499,12 +603,19 @@ function bonusFor_(designs) {
   return FIRST_DESIGN_BONUS + (Math.min(designs, MAX_DESIGNS_PER_HANDLE) - 1) * EXTRA_DESIGN_BONUS;
 }
 
+/**
+ * One more than the highest number so far. LAST_ENTRY keeps numbers from
+ * repeating when rows are deleted. The Sheet is checked too, for numbers typed
+ * by hand and for rows copied from another account.
+ */
 function nextEntryNumber_(sheet) {
+  const last = Number(PropertiesService.getScriptProperties().getProperty('LAST_ENTRY')) || 0;
   const rows = sheet.getLastRow() - 1;
-  if (rows < 1) return 1;
+  if (rows < 1) return last + 1;
   const numbers = sheet.getRange(2, 1, rows, 1).getValues()
-    .map((row) => Number(row[0])).filter(Number.isInteger);
-  return numbers.reduce((max, n) => Math.max(max, n), 0) + 1;
+    .filter((row) => !(row[0] instanceof Date))
+    .map((row) => Number(String(row[0]).replace('#', ''))).filter(Number.isInteger);
+  return numbers.reduce((max, n) => Math.max(max, n), last) + 1;
 }
 
 /** Reads the Settings tab. Dates are in the spreadsheet's time zone. */
@@ -552,12 +663,22 @@ function sendMissedRequests_() {
   if (!missed.length) return;
 
   const url = spreadsheet_().getUrl();
-  const names = missed.map((row) => `- ${row[1]} (${row[2]})`).join('\n');
+  const theme = emailTheme_(DEFAULT_EMAIL_THEME);
+  const names = missed.map((row) => `${row[1]} (${row[2]})`);
+  const intro = "The email for these requests didn't send. Their answers and photos are in the Sheet:";
   MailApp.sendEmail({
     to: notifyEmail_(),
     name: 'Customs form',
     subject: `${missed.length} customs ${missed.length === 1 ? 'request' : 'requests'} you may have missed`,
-    body: `The email for these requests didn't send. Their answers and photos are in the Sheet:\n\n${names}\n\n${url}`,
+    body: `${intro}\n\n${names.map((name) => `- ${name}`).join('\n')}\n\n${url}`,
+    htmlBody: emailPage_(theme, {
+      image: 'missed-requests',
+      alt: 'missed requests',
+      width: 480,
+      content: `<p style="margin:18px 0">${intro}</p>`
+        + emailPanel_(theme, names.map((name) => `♡ ${escapeHtml_(name)}`).join('<br>'))
+        + emailButton_(theme, url, 'all requests'),
+    }),
   });
   missed.forEach((row) => {
     const current = findRow_(sheet, idColumn, String(row[idColumn - 1]));
@@ -579,18 +700,33 @@ function sendContestSummary_() {
   const fresh = all.filter((row) => row[1] instanceof Date && row[1] > since && row[1] <= until);
   if (!fresh.length) return;
 
-  const items = fresh.slice(0, 100).map((row) =>
-    `<li>#${escapeHtml_(row[0])} @${escapeHtml_(row[2])}${row[3] ? `: ${escapeHtml_(row[3])}` : ''}`
-    + `${/^https:\/\//.test(row[4]) ? ` (<a href="${escapeHtml_(row[4])}">image</a>)` : ''}</li>`).join('');
+  const theme = emailTheme_(DEFAULT_EMAIL_THEME);
+  const tdStyle = (i) => `padding:8px 0;font-family:${EMAIL_FONT};font-size:14px;line-height:1.5;color:${theme.text}${i ? `;border-top:1px dashed ${theme.deco}` : ''}`;
+  const items = fresh.slice(0, 100).map((row, i) =>
+    `<tr><td style="${tdStyle(i)};padding-right:8px;word-break:break-word">`
+    + `<b style="color:${theme.accent}">${row[0] === '' ? '' : `#${escapeHtml_(row[0])} `}@${escapeHtml_(normalizeHandle_(row[HANDLE_COLUMN - 1]))}</b>`
+    + `${row[3] ? `<br>${escapeHtml_(row[3])}` : ''}</td>`
+    + `<td align="right" style="${tdStyle(i)};white-space:nowrap">`
+    + `${/^https:\/\//.test(row[4]) ? `<a href="${escapeHtml_(row[4])}" style="color:${theme.accent}">view ♡</a>` : ''}</td></tr>`).join('');
+  const more = fresh.length > 100 ? `<p style="margin:0 0 16px">Only the first 100 are listed. See the Sheet for the rest.</p>` : '';
   const count = `${fresh.length} new contest ${fresh.length === 1 ? 'entry' : 'entries'}`;
   const url = spreadsheet_().getUrl();
+  const folderUrl = subfolder_('Contest').getUrl();
   MailApp.sendEmail({
     to: notifyEmail_(),
     name: 'Design contest',
     subject: `${count} (${all.length} total)`,
-    body: `${count}, ${all.length} total.\n${url}`,
-    htmlBody: `<div style="font-family:sans-serif;font-size:14px"><p>${count}, ${all.length} total.</p><ul>${items}</ul>`
-      + `<p><a href="${escapeHtml_(url)}">Open the entries sheet</a></p></div>`,
+    body: `${count}, ${all.length} total.\n\nPictures: ${folderUrl}\nEntries: ${url}`,
+    htmlBody: emailPage_(theme, {
+      image: 'new-designs',
+      alt: 'new contest designs!',
+      width: 480,
+      content: `<p style="margin:18px 0 0">${count}, ${all.length} total</p>`
+        + emailPanel_(theme, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>`)
+        + more
+        + emailButton_(theme, folderUrl, 'pictures in drive')
+        + emailButton_(theme, url, 'all entries'),
+    }),
   });
   props.setProperty('LAST_SUMMARY_AT', until.toISOString());
 }

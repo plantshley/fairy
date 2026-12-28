@@ -161,7 +161,8 @@ const placeDesign = (values, images, design, targetId) => {
   };
 };
 
-export const useCustomsForm = () => {
+// siteTheme: ID of the theme they're using, which the confirmation email matches.
+export const useCustomsForm = (siteTheme) => {
   const [initial] = useState(() => {
     const draft = loadDraft();
     return { values: draft?.values ?? emptyForm(), imagesLost: !!draft?.hadImages && !getImages().length };
@@ -396,6 +397,7 @@ export const useCustomsForm = () => {
           type: 'customs',
           submissionId: currentSubmissionId(createSubmissionId),
           trap,
+          siteTheme,
           fields: { ...fields, budget: cleanBudget(values.budget) },
           confirmEmail: wantsConfirmation ? confirmEmail.trim() : '',
           creatures: await Promise.all(creatures.map(async ({ id, swatches, ...creature }) => {

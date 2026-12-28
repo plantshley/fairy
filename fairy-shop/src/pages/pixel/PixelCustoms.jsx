@@ -9,7 +9,7 @@ import { useCustomsForm } from '../../hooks/useCustomsForm';
 const ACCENT = 'var(--d-plum)';
 
 export function PixelCustoms({ currentTheme, activeTab, onTabChange, onOpenAccessibility }) {
-  const form = useCustomsForm();
+  const form = useCustomsForm(currentTheme?.id);
 
   return (
     <>
