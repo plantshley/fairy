@@ -3637,7 +3637,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
       {/* Instagram Tag Text */}
       <motion.p
-        className="mt-6 text-center text-xs sm:text-sm px-4 max-w-2xl mx-auto"
+        className="mt-6 text-center text-xs sm:text-sm px-4 max-w-2xl lg:max-w-none lg:whitespace-nowrap mx-auto"
         style={{ color: 'var(--text-secondary)' }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
