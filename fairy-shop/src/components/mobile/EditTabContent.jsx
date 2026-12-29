@@ -3,6 +3,7 @@ import { PanelHeading } from '../PanelHeading';
 
 export const EditTabContent = ({
   selectedId,
+  isDrawing = false, // A drawing is selected, not a part.
   onFlip,
   onDuplicate,
   onBringForward,
@@ -40,13 +41,13 @@ export const EditTabContent = ({
           className="text-center font-bonbon text-lg"
           style={{ color: 'var(--text-secondary)' }}
         >
-          No object selected
+          Nothing selected
         </p>
         <p
           className="text-center text-sm mt-2"
           style={{ color: 'var(--text-secondary)' }}
         >
-          Tap an object on the canvas to edit it
+          Tap an object or drawing on the canvas to edit it
         </p>
       </div>
     );
@@ -54,7 +55,7 @@ export const EditTabContent = ({
 
   return (
     <div className="pb-4">
-      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">Edit Object</PanelHeading>
+      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">{isDrawing ? 'Edit Drawing' : 'Edit Object'}</PanelHeading>
 
       {/* Action buttons in 2-column grid */}
       <div className="grid grid-cols-2 gap-1.5 mb-1.5">
@@ -80,8 +81,12 @@ export const EditTabContent = ({
         whileTap={{ scale: 0.98 }}
       >
         <span className="text-sm sm:text-base md:text-lg">🗑️</span>
-        <span>Delete Object</span>
+        <span>{isDrawing ? 'Delete Drawing' : 'Delete Object'}</span>
       </motion.button>
+
+      <p className="text-center text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
+        tap the same spot again to pick what’s behind it
+      </p>
     </div>
   );
 };

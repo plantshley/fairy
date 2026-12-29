@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Stage, Layer, Image as KonvaImage, Line, Transformer, Rect, Text, Group, Circle, Shape } from 'react-konva';
+import { Stage, Layer, Image as KonvaImage, Rect, Text, Group, Circle, Shape } from 'react-konva';
+import { flushSync } from 'react-dom';
 import useImage from 'use-image';
 import { Sparkle } from '../components/Sparkle';
 import { TextReveal } from '../components/TextReveal';
@@ -9,6 +10,15 @@ import { ColorPicker } from '../components/ColorPicker';
 import { getAssetPath } from '../utils/assetPath';
 import { trackEvent } from '../utils/analytics';
 import { smoothDrawingStroke } from '../utils/drawingSmoothing';
+import {
+  DESIGN_VERSION, convertDesign, dropMissedErasers, duplicateDrawing, eraserCopies, flipDrawing,
+  groupDrawings, inkBounds, plainColor, recolorDrawing, removeDrawing, transformDrawing,
+} from '../utils/drawings';
+import { BODY, moveInStack, restack, stackOrder, topZIndex } from '../utils/stacking';
+import { itemsAt, itemsOverlap, strokeLines, visibleColors } from '../utils/canvasItems';
+import { fitHandles } from '../utils/fitHandles';
+import { DrawingLayer } from '../components/build/DrawingLayer';
+import { SelectionHandles } from '../components/build/SelectionHandles';
 import { NavBar } from '../components/pixel/PixelKit';
 
 // Mobile bottom sheet components
@@ -241,10 +251,6 @@ const parts = {
 
 const EMPTY_LINES = [];
 
-// Lines that belong to a free-floating drawing instance (layer). Attached
-// strokes live inside their target, and eraseAll strokes apply to every layer.
-const isGroupLine = (l) => !l.attachedTo && !l.eraseAll;
-
 // Body-attached points are stored in "body units" so they scale with the body
 // when the canvas or body size changes.
 const BODY_UNITS = 1000;
@@ -345,24 +351,7 @@ const drawAttachedLines = (ctx, lines, mask, width, height) => {
   const kx = cw / width;
   const ky = ch / height;
   o.setTransform(kx, 0, 0, ky, (width / 2) * kx, (height / 2) * ky);
-  o.lineCap = 'round';
-  o.lineJoin = 'round';
-  for (const line of lines) {
-    const pts = line.points;
-    o.globalCompositeOperation = line.eraser ? 'destination-out' : 'source-over';
-    o.strokeStyle = line.color;
-    o.fillStyle = line.color;
-    o.lineWidth = line.size;
-    o.beginPath();
-    if (pts.length === 2) {
-      o.arc(pts[0], pts[1], line.size / 2, 0, Math.PI * 2);
-      o.fill();
-    } else {
-      o.moveTo(pts[0], pts[1]);
-      for (let i = 2; i + 1 < pts.length; i += 2) o.lineTo(pts[i], pts[i + 1]);
-      o.stroke();
-    }
-  }
+  strokeLines(o, lines);
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.globalCompositeOperation = 'destination-in';
   o.drawImage(mask, 0, 0, cw, ch);
@@ -401,7 +390,7 @@ const AttachedDrawing = ({ lines, mask, outline, width, height, ...transform }) 
 };
 
 // Body SVG component with color filter
-const BodyImage = ({ body, x, y, onClick, stageSize, bodySizeMultiplier, attachedLines = EMPTY_LINES, onTargetChange }) => {
+const BodyImage = ({ body, x, y, stageSize, bodySizeMultiplier, attachedLines = EMPTY_LINES, onTargetChange }) => {
   const [image] = useImage(body.svgPath);
   const [filterImage, setFilterImage] = useState(null);
 
@@ -520,51 +509,6 @@ const BodyImage = ({ body, x, y, onClick, stageSize, bodySizeMultiplier, attache
       height={bodyHeight}
       offsetX={bodyOffsetX}
       offsetY={bodyOffsetY}
-      onClick={onClick}
-      hitFunc={(context, shape) => {
-        // Custom hit detection - only register hits on non-transparent pixels
-        const img = filterImage || image;
-        if (!img) return;
-
-        context.beginPath();
-        const width = shape.width();
-        const height = shape.height();
-
-        // Create a rectangular hit region for the image bounds
-        context.rect(0, 0, width, height);
-        context.closePath();
-
-        // Let Konva check if the point is in bounds, then we'll check alpha
-        const pos = shape.getStage().getPointerPosition();
-        if (!pos) return; // Pointer is outside the stage
-        const transform = shape.getAbsoluteTransform().copy();
-        transform.invert();
-        const localPos = transform.point(pos);
-
-        // Convert to image coordinates
-        const imgX = Math.floor((localPos.x + shape.offsetX()) / width * img.width);
-        const imgY = Math.floor((localPos.y + shape.offsetY()) / height * img.height);
-
-        // Check if within image bounds
-        if (imgX < 0 || imgX >= img.width || imgY < 0 || imgY >= img.height) {
-          return;
-        }
-
-        // Sample pixel alpha
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-
-        const imageData = ctx.getImageData(imgX, imgY, 1, 1);
-        const alpha = imageData.data[3];
-
-        // Only register hit if alpha is significant (not transparent)
-        if (alpha > 10) {
-          context.fillStrokeShape(shape);
-        }
-      }}
     />
     <AttachedDrawing
       lines={attachedLines}
@@ -581,27 +525,14 @@ const BodyImage = ({ body, x, y, onClick, stageSize, bodySizeMultiplier, attache
   );
 };
 
-// Individual draggable SVG image component with color filter
-// Name of the invisible box that catches clicks on a part.
-const PART_HIT_AREA = 'part-hit-area';
-
-const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stageSize, stageScale, stagePosition, currentTheme, onTransformStart, onDragStart, locked, attachedLines = EMPTY_LINES, onTargetChange, viewGestureRef }) => {
-  const shapeRef = useRef();
-  const trRef = useRef();
+// A part with its colors applied. What someone does to it on the canvas is
+// handled by the Stage, which finds its node through onNode.
+const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = EMPTY_LINES, onTargetChange }) => {
   const [image] = useImage(object.svgPath);
   const [filterImage, setFilterImage] = useState(null);
   const [croppedDimensions, setCroppedDimensions] = useState({ width: object.width || 100, height: object.height || 100 });
   // Source-image rect of the cropped content, for the attached-drawing outline.
   const [cropRect, setCropRect] = useState(null);
-  const dragStartPos = useRef(null);
-  const isDragging = useRef(false);
-
-  useEffect(() => {
-    if (isSelected && trRef.current) {
-      trRef.current.nodes([shapeRef.current]);
-      trRef.current.getLayer().batchDraw();
-    }
-  }, [isSelected]);
 
   useEffect(() => {
     if (image && object.color) {
@@ -774,123 +705,19 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
 
   useEffect(() => () => onTargetChange?.(object.id, null), [onTargetChange, object.id]);
 
-  const checkIfInTrash = (x, y, scale = 1) => {
-    // Convert object position from world space (content layer) to screen space (UI layer)
-    // The content layer has stage transforms applied, UI layer has inverse transforms
-    const screenX = (x * stageScale) + stagePosition.x;
-    const screenY = (y * stageScale) + stagePosition.y;
-
-    // Trash is in UI layer at these screen space coordinates (centered on the trash icon)
-    const trashX = 30;  // x=10 + width/2 (40/2)
-    const trashY = stageSize.height - 30;  // y + height/2
-
-    const distance = Math.sqrt(Math.pow(screenX - trashX, 2) + Math.pow(screenY - trashY, 2));
-    // Generous detection radius so finger drags reliably register a delete.
-    const detectionRadius = Math.min(70 + (Math.max(scale - 1, 0) * 40), 130);
-    return distance < detectionRadius;
-  };
-
-  const bufferSize = 10; // 10px buffer on each side for easier selection
+  const handleRef = useCallback((node) => onNode(object.id, node), [onNode, object.id]);
 
   return (
-    <>
       <Group
-        ref={shapeRef}
+        ref={handleRef}
         x={object.x}
         y={object.y}
         scaleX={groupScaleX}
         scaleY={groupScaleY}
         rotation={object.rotation || 0}
-        draggable={!locked}
-        onClick={locked ? undefined : onSelect}
-        onTap={locked ? undefined : onSelect}
-        onDragStart={locked ? undefined : (e) => {
-          dragStartPos.current = { x: e.target.x(), y: e.target.y() };
-          isDragging.current = false;
-          if (onDragStart) onDragStart();
-        }}
-        onDragMove={(e) => {
-          if (locked || !dragStartPos.current) return;
-          // A pinch can start with one finger on a part. Keep the part where it was.
-          if (viewGestureRef.current) {
-            e.target.position(dragStartPos.current);
-            isDragging.current = false;
-            return;
-          }
-
-          const currentX = e.target.x();
-          const currentY = e.target.y();
-          const dx = currentX - dragStartPos.current.x;
-          const dy = currentY - dragStartPos.current.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-
-          // Only enable dragging if moved more than 3 pixels
-          // (low threshold so finger drags register reliably on mobile)
-          if (distance > 3) {
-            isDragging.current = true;
-          }
-
-          // If not yet marked as dragging, prevent movement
-          if (!isDragging.current) {
-            e.target.position(dragStartPos.current);
-          }
-        }}
-        onDragEnd={(e) => {
-          if (locked) return;
-
-          // If drag didn't meet threshold or turned into a pinch, reset position and don't process as drag
-          if ((!isDragging.current || viewGestureRef.current) && dragStartPos.current) {
-            e.target.position(dragStartPos.current);
-            dragStartPos.current = null;
-            return;
-          }
-
-          const newX = e.target.x();
-          const newY = e.target.y();
-          const scale = Math.max(Math.abs(object.scaleX || 1), Math.abs(object.scaleY || 1));
-
-          if (checkIfInTrash(newX, newY, scale)) {
-            onDelete();
-          } else {
-            onChange({
-              ...object,
-              x: newX,
-              y: newY,
-            });
-          }
-
-          dragStartPos.current = null;
-          isDragging.current = false;
-        }}
-        onTransformStart={onTransformStart}
-        onTransformEnd={(e) => {
-          const node = shapeRef.current;
-          const scaleX = node.scaleX();
-          const scaleY = node.scaleY();
-
-          onChange({
-            ...object,
-            x: node.x(),
-            y: node.y(),
-            scaleX: Math.abs(scaleX) * (object.flipped ? -1 : 1),
-            scaleY: scaleY,
-            rotation: node.rotation(),
-            width: croppedDimensions.width,
-            height: croppedDimensions.height,
-          });
-        }}
+        onDragEnd={onDragEnd}
+        onTransformEnd={(e) => onTransformEnd(e.target, croppedDimensions)}
       >
-        {/* Invisible hit area for easier mobile selection */}
-        <Rect
-          name={PART_HIT_AREA}
-          x={0}
-          y={0}
-          width={croppedDimensions.width + (bufferSize * 2)}
-          height={croppedDimensions.height + (bufferSize * 2)}
-          offsetX={(croppedDimensions.width + (bufferSize * 2)) / 2}
-          offsetY={(croppedDimensions.height + (bufferSize * 2)) / 2}
-          fill="transparent"
-        />
         <KonvaImage
           image={filterImage || image}
           x={0}
@@ -909,24 +736,6 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
           height={croppedDimensions.height}
         />
       </Group>
-      {isSelected && !locked && (
-        <Transformer
-          ref={trRef}
-          borderStroke={currentTheme?.colors?.accentPrimary || '#ff9dda'}
-          anchorStroke={currentTheme?.colors?.accentPrimary || '#ff9dda'}
-          anchorFill={currentTheme?.colors?.accentSecondary || '#c5a3ff'}
-          borderStrokeWidth={2}
-          anchorSize={14}
-          anchorCornerRadius={2}
-          boundBoxFunc={(oldBox, newBox) => {
-            if (newBox.width < 20 || newBox.height < 20) {
-              return oldBox;
-            }
-            return newBox;
-          }}
-        />
-      )}
-    </>
   );
 };
 
@@ -979,10 +788,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [selectedBody, setSelectedBody] = useState(null);
   const [placedObjects, setPlacedObjects] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  // Colors for the next part. The pen and fill have their own.
   const [currentColor, setCurrentColor] = useState('#ffffff');
   const [currentOutlineColor, setCurrentOutlineColor] = useState('#000000');
+  const [drawingColor, setDrawingColor] = useState('#000000');
   const [recentColors, setRecentColors] = useState(DEFAULT_RECENT_COLORS);
-  const [activeColorTarget, setActiveColorTarget] = useState('drawing'); // 'bodyColor' | 'bodyOutline' | 'objectColor' | 'objectOutline' | 'drawing'
+  const [activeColorTarget, setActiveColorTarget] = useState('objectColor'); // 'bodyColor' | 'bodyOutline' | 'objectColor' | 'objectOutline' | 'drawing'
+  const [activeRowColor, setActiveRowColor] = useState(null); // Which of the selected drawing's colors was opened last.
   const [freeDrawMode, setFreeDrawMode] = useState(false);
   const [eraserMode, setEraserMode] = useState(false);
   // Fill tool: when active, clicking a drawn stroke recolors it and every
@@ -1002,22 +814,43 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [capturing, setCapturing] = useState(null);
   const capturingRef = useRef(false);
   // id ('body' or object id) -> target descriptor, kept current by BodyImage
-  // and DraggableImage. A ref because it is only read inside event handlers.
+  // and PartImage. A ref because it is only read inside event handlers.
   const attachTargetsRef = useRef(new Map());
+  const transformerRef = useRef(null);
   const handleTargetChange = useCallback((id, target) => {
     if (target) attachTargetsRef.current.set(id, target);
     else attachTargetsRef.current.delete(id);
+    fitHandles(transformerRef.current); // The selected part may have just gotten its size.
   }, []);
+  // Part ID or drawing groupId -> its Konva node.
+  const itemNodesRef = useRef(new Map());
+  const handleNode = useCallback((id, node) => {
+    if (node) itemNodesRef.current.set(id, node);
+    else itemNodesRef.current.delete(id);
+  }, []);
+  const getNode = useCallback((id) => itemNodesRef.current.get(id), []);
   // strokeId of the stroke being drawn; an eraser stroke spans several lines.
   const activeStrokeRef = useRef(null);
+  // The redo steps from before that stroke, in case it ends up changing nothing.
+  const redoBeforeStrokeRef = useRef([]);
   const [isDrawing, setIsDrawing] = useState(false);
-  // lines: each entry has { points, color, size, eraser, groupId, zIndex, strokeId }.
-  // groupId identifies a "drawing instance" — strokes made between enabling
-  // and disabling free-draw mode. Each group has its own zIndex so it can be
-  // layered independently of other drawings and objects. Two other kinds have
-  // no group: attached strokes ({ attachedTo }, in the target's local space)
-  // and eraser strokes ({ eraseAll }), which erase every instance drawn before them.
+  // Drawings and attached strokes. See utils/drawings.js for the format.
   const [lines, setLines] = useState([]);
+  const drawings = useMemo(() => groupDrawings(lines), [lines]);
+  // Everything on the canvas from the back to the front. See utils/stacking.js.
+  const order = useMemo(() => stackOrder(placedObjects, drawings), [placedObjects, drawings]);
+  // selectedId is a part's ID or a drawing's groupId.
+  const selectedPart = placedObjects.find(o => o.id === selectedId);
+  const selectedDrawing = drawings.find(d => d.groupId === selectedId);
+  const drawingRows = useMemo(() => (selectedDrawing ? visibleColors(selectedDrawing.lines) : []), [selectedDrawing]);
+  // Recent colors apply to what was picked last.
+  const select = (id) => {
+    if (id !== selectedId) {
+      setActiveColorTarget('objectColor');
+      setActiveRowColor(null);
+    }
+    setSelectedId(id);
+  };
   // Tracks the drawing group currently being built. Cleared when free-draw is
   // disabled so the next session starts a fresh group.
   const currentDrawGroupRef = useRef(null);
@@ -1058,6 +891,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const brushSizeUpdateRef = useRef(null);
   // Ref to track touch/mouse down position to distinguish tap from scroll
   const mouseDownPos = useRef(null);
+  // While drawing is off: { x, y, dragId } from pressing the canvas until letting
+  // go. dragId is what moves if the pointer does.
+  const pressRef = useRef(null);
+  const dragRef = useRef(null); // { id, node, origin, canceled } while something is dragged.
+  const transformCanceledRef = useRef(false);
+  const lastTapRef = useRef(null); // { x, y, time } of the last tap that picked something.
   // Tapping one part repeatedly while drawing looks like trying to select it, so
   // a note says why that isn't working. drawHint is where it goes: { x, y, below }.
   const lastPartTapRef = useRef(null);
@@ -1118,12 +957,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     try {
       const saved = localStorage.getItem('fairyBuilderState');
       if (saved) {
-        const state = JSON.parse(saved);
+        const state = convertDesign(JSON.parse(saved));
         if (state.selectedBody) setSelectedBody(state.selectedBody);
         if (state.placedObjects) setPlacedObjects(state.placedObjects);
         if (state.lines) setLines(state.lines);
         if (state.bodySizeMultiplier) setBodySizeMultiplier(state.bodySizeMultiplier);
         if (state.currentColor) setCurrentColor(state.currentColor);
+        // Parts and drawings used to share a color.
+        if (state.drawingColor || state.currentColor) setDrawingColor(state.drawingColor || state.currentColor);
         if (state.brushSize) setBrushSize(state.brushSize);
         // Restore recent colors so the palette survives a refresh once saved.
         if (Array.isArray(state.recentColors) && state.recentColors.length > 0) {
@@ -1173,12 +1014,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const persistDesign = () => {
     try {
       const state = {
+        version: DESIGN_VERSION,
         selectedBody,
         placedObjects,
         lines,
         bodySizeMultiplier,
         stageSize,
         currentColor,
+        drawingColor,
         brushSize,
         recentColors,
         // Cap persisted history so a long session doesn't overflow localStorage.
@@ -1275,6 +1118,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     }]);
     // Clear redo history when new changes are made
     setRedoHistory([]);
+  };
+
+  // For a stroke that was called off, or an eraser that touched nothing.
+  const dropStrokeStep = () => {
+    setHistory(prev => prev.slice(0, -1));
+    setRedoHistory(redoBeforeStrokeRef.current);
   };
 
   // Undo last action
@@ -1384,17 +1233,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         : (isBiggerPart ? screenSize * 0.1 : screenSize * 0.18);
     }
 
-    // New objects always render on the topmost layer — sit one above the
-    // highest zIndex among existing objects AND drawing groups, so a freshly
-    // added object never lands behind something previously sent to front.
-    const allZ = [
-      ...placedObjects.map(o => o.zIndex || 0),
-      ...lines.filter(isGroupLine).map(l => (l.zIndex !== undefined ? l.zIndex : 0)),
-    ];
-    // Clamp to >= 0 so that even if everything was sent behind the body
-    // (negative zIndex), the new object still lands in front of the body.
-    const topZ = allZ.length ? Math.max(0, ...allZ) : 0;
-
     const newObject = {
       id: `${part.id}-${Date.now()}`,
       type: part.id,
@@ -1409,88 +1247,43 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       flipped: false,
       color: currentColor,
       outlineColor: currentOutlineColor,
-      zIndex: topZ + 1, // Always on top of everything currently on the canvas
+      zIndex: topZIndex(placedObjects, drawings),
     };
     setPlacedObjects(prev => [...prev, newObject]);
   };
 
-  const handleFlipObject = () => {
-    if (selectedId) {
-      saveToHistory();
-      setPlacedObjects(prev =>
-        prev.map((obj) =>
-          obj.id === selectedId ? { ...obj, flipped: !obj.flipped } : obj
-        )
-      );
-    }
+  const handleFlip = () => {
+    if (!selectedPart && !selectedDrawing) return;
+    saveToHistory();
+    if (selectedDrawing) setLines(prev => flipDrawing(prev, selectedId));
+    else handleObjectChange(selectedId, { ...selectedPart, flipped: !selectedPart.flipped });
   };
 
   const handleMoveLayer = (direction) => {
     if (!selectedId) return;
-
+    const scene = getScene();
+    const next = moveInStack(order, selectedId, direction, (a, b) => itemsOverlap(scene, a, b));
+    const withoutBody = (ids) => ids.filter(id => id !== BODY).join();
+    // Passing the body changes nothing on screen until there is one.
+    if (next === order || (!selectedBody && withoutBody(next) === withoutBody(order))) return;
     saveToHistory();
-    const index = placedObjects.findIndex(obj => obj.id === selectedId);
-    if (index === -1) return;
-
-    const currentZ = placedObjects[index].zIndex || 0;
-
-    // Build a list of all stack items (other objects + drawing groups), so we
-    // can move past whichever item happens to be the next neighbor in zIndex
-    // order — including drawings.
-    const drawingGroupZs = new Map();
-    for (const line of lines.filter(isGroupLine)) {
-      const z = line.zIndex !== undefined ? line.zIndex : 0;
-      const id = line.groupId || 'legacy';
-      if (!drawingGroupZs.has(id)) drawingGroupZs.set(id, z);
-    }
-    const otherZs = [
-      ...placedObjects
-        .filter(o => o.id !== selectedId)
-        .map(o => o.zIndex || 0),
-      ...drawingGroupZs.values(),
-    ];
-
-    let newZ = currentZ;
-    if (direction === 'up') {
-      const above = otherZs.filter(z => z >= currentZ).sort((a, b) => a - b)[0];
-      newZ = above !== undefined ? above + 1 : currentZ + 1;
-    } else if (direction === 'down') {
-      const below = otherZs.filter(z => z <= currentZ).sort((a, b) => b - a)[0];
-      newZ = below !== undefined ? below - 1 : currentZ - 1;
-    } else if (direction === 'front') {
-      const max = otherZs.length ? Math.max(...otherZs) : 0;
-      newZ = max + 1;
-    } else if (direction === 'back') {
-      const min = otherZs.length ? Math.min(...otherZs) : 0;
-      // Clamp to <= -1 so the object always lands behind the body (which only
-      // happens for zIndex < 0). Without this, objects can bottom out at 0 —
-      // still in front of the body — since new objects now start at zIndex >= 1.
-      newZ = Math.min(-1, min - 1);
-    }
-
-    const newObjects = [...placedObjects];
-    newObjects[index] = { ...newObjects[index], zIndex: newZ };
-    setPlacedObjects(newObjects);
+    const restacked = restack(next, placedObjects, lines);
+    setPlacedObjects(restacked.placedObjects);
+    setLines(restacked.lines);
   };
 
-  // Deleting an object also drops the strokes attached to it.
-  const removeObject = (id) => {
+  // Deleting a part also drops the strokes attached to it.
+  const deleteItem = (id) => {
+    saveToHistory();
     setPlacedObjects(prev => prev.filter(o => o.id !== id));
-    setLines(prev => (prev.some(l => l.attachedTo === id) ? prev.filter(l => l.attachedTo !== id) : prev));
+    setLines(prev => removeDrawing(prev, id).filter(l => l.attachedTo !== id));
+    setSelectedId(null);
   };
 
   const handleObjectChange = (id, newAttrs) => {
     setPlacedObjects(prev =>
       prev.map((obj) => (obj.id === id ? newAttrs : obj))
     );
-  };
-
-  const handleTransformStart = () => {
-    saveToHistory();
-  };
-
-  const handleDragStart = () => {
-    saveToHistory();
   };
 
   // Track recently used colors (max 10, most recent first)
@@ -1502,29 +1295,23 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     });
   };
 
-  // The swatches on screen always include the color and outline the next (or
-  // selected) object starts with, even after they've aged out of the list.
-  const selectedObject = !freeDrawMode && placedObjects.find(obj => obj.id === selectedId);
-  const startingColors = [...new Set((selectedObject
-    ? [selectedObject.color || currentColor, selectedObject.outlineColor || '#000000']
-    : [currentColor, currentOutlineColor]
-  ).map(c => c.slice(0, 7).toLowerCase()))];
+  // The swatches on screen always include the pen color while drawing, or the color
+  // and outline of the next (or selected) part, even after they've aged out.
+  let shownColors = [currentColor, currentOutlineColor];
+  if (freeDrawMode) shownColors = [drawingColor];
+  else if (selectedPart) shownColors = [selectedPart.color || currentColor, selectedPart.outlineColor || '#000000'];
+  const startingColors = [...new Set(shownColors.map(plainColor))];
   const swatches = recentColors.slice(0, 10);
   startingColors.filter(c => !swatches.includes(c)).reverse().forEach(c => swatches.unshift(c));
   while (swatches.length > 10) swatches.splice(swatches.findLastIndex(c => !startingColors.includes(c)), 1);
 
-  const handleColorChange = (newColor) => {
+  const handleObjectColorChange = (newColor) => {
     setActiveColorTarget('objectColor');
     setCurrentColor(newColor);
     addRecentColor(newColor);
-    if (selectedId) {
-      const currentSelectedId = selectedId; // Capture current value
+    if (selectedPart && plainColor(selectedPart.color) !== plainColor(newColor)) {
       saveToHistory();
-      setPlacedObjects(prev =>
-        prev.map((obj) =>
-          obj.id === currentSelectedId ? { ...obj, color: newColor } : obj
-        )
-      );
+      handleObjectChange(selectedId, { ...selectedPart, color: newColor });
     }
   };
 
@@ -1532,21 +1319,36 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setActiveColorTarget('objectOutline');
     setCurrentOutlineColor(newColor);
     addRecentColor(newColor);
-    if (selectedId) {
-      const currentSelectedId = selectedId; // Capture current value
+    if (selectedPart && plainColor(selectedPart.outlineColor) !== plainColor(newColor)) {
       saveToHistory();
-      setPlacedObjects(prev =>
-        prev.map((obj) =>
-          obj.id === currentSelectedId ? { ...obj, outlineColor: newColor } : obj
-        )
-      );
+      handleObjectChange(selectedId, { ...selectedPart, outlineColor: newColor });
     }
+  };
+
+  const handleDrawingColorChange = (newColor) => {
+    setActiveColorTarget('drawing');
+    setDrawingColor(newColor);
+    addRecentColor(newColor);
+  };
+
+  const openDrawingRow = (color) => {
+    setActiveColorTarget('objectColor');
+    setActiveRowColor(color);
+  };
+
+  // Changes every line of one color in the selected drawing.
+  const handleDrawingRowChange = (from, to) => {
+    openDrawingRow(plainColor(to));
+    addRecentColor(to);
+    if (plainColor(from) === plainColor(to)) return;
+    saveToHistory();
+    setLines(prev => recolorDrawing(prev, selectedId, from, to));
   };
 
   const handleBodyColorChange = (newColor) => {
     setActiveColorTarget('bodyColor');
     addRecentColor(newColor);
-    if (selectedBody) {
+    if (selectedBody && plainColor(selectedBody.color) !== plainColor(newColor)) {
       saveToHistory();
       setSelectedBody({ ...selectedBody, color: newColor });
     }
@@ -1555,49 +1357,40 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const handleBodyOutlineColorChange = (newColor) => {
     setActiveColorTarget('bodyOutline');
     addRecentColor(newColor);
-    if (selectedBody) {
+    if (selectedBody && plainColor(selectedBody.outlineColor) !== plainColor(newColor)) {
       saveToHistory();
       setSelectedBody({ ...selectedBody, outlineColor: newColor });
     }
   };
 
   const handleRecentColorClick = (color) => {
-    switch (activeColorTarget) {
-      case 'bodyColor':
-        handleBodyColorChange(color);
-        break;
-      case 'bodyOutline':
-        handleBodyOutlineColorChange(color);
-        break;
-      case 'objectOutline':
-        handleObjectOutlineColorChange(color);
-        break;
-      case 'objectColor':
-        handleColorChange(color);
-        break;
-      case 'drawing':
-      default:
-        setCurrentColor(color);
-        addRecentColor(color);
-        break;
-    }
+    if (activeColorTarget === 'bodyColor') handleBodyColorChange(color);
+    else if (activeColorTarget === 'bodyOutline') handleBodyOutlineColorChange(color);
+    else if (activeColorTarget === 'drawing' || freeDrawMode) handleDrawingColorChange(color);
+    else if (selectedDrawing) {
+      if (drawingRows.length) handleDrawingRowChange(drawingRows.includes(activeRowColor) ? activeRowColor : drawingRows[0], color);
+    } else if (activeColorTarget === 'objectOutline') handleObjectOutlineColorChange(color);
+    else handleObjectColorChange(color);
   };
 
-  const handleDuplicateObject = () => {
-    if (selectedId) {
-      const objectToDuplicate = placedObjects.find(obj => obj.id === selectedId);
-      if (objectToDuplicate) {
-        saveToHistory();
-        const duplicatedObject = {
-          ...objectToDuplicate,
-          id: `${objectToDuplicate.type}-${Date.now()}`,
-          x: objectToDuplicate.x + 20,
-          y: objectToDuplicate.y + 20,
-        };
-        setPlacedObjects(prev => [...prev, duplicatedObject]);
-        setSelectedId(duplicatedObject.id);
-      }
+  const handleDuplicate = () => {
+    if (!selectedPart && !selectedDrawing) return;
+    saveToHistory();
+    const id = `${selectedDrawing ? 'draw' : selectedPart.type}-${Date.now()}`;
+    let objects = placedObjects;
+    let nextLines;
+    if (selectedDrawing) {
+      nextLines = duplicateDrawing(lines, selectedId, id);
+    } else {
+      objects = [...placedObjects, { ...selectedPart, id, x: selectedPart.x + 20, y: selectedPart.y + 20 }];
+      const attached = lines.filter(l => l.attachedTo === selectedId);
+      nextLines = [...lines, ...attached.map((l, i) => ({ ...l, attachedTo: id, strokeId: `${id}-${i}` }))];
     }
+    // The copy goes just in front of the original.
+    const restacked = restack(order.flatMap(other => (other === selectedId ? [other, id] : [other])), objects, nextLines);
+    setPlacedObjects(restacked.placedObjects);
+    setLines(restacked.lines);
+    select(id);
   };
 
   // Zoom and pan handlers
@@ -1987,28 +1780,177 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     }
     const root = find(targetIdx);
     const fillSet = new Set(candidates.filter(i => find(i) === root));
-    if (color === currentColor.toLowerCase()) return; // already this color
+    if (color === drawingColor.toLowerCase()) return; // already this color
 
     saveToHistory();
-    setLines(prev => prev.map((l, i) => (fillSet.has(i) ? { ...l, color: currentColor } : l)));
+    setLines(prev => prev.map((l, i) => (fillSet.has(i) ? { ...l, color: drawingColor } : l)));
   };
 
-  // Topmost object (or the body) with an opaque pixel at content point (x, y),
-  // in render order: front objects, body, then objects sent behind the body.
-  const findTargetAt = (x, y) => {
-    const targets = attachTargetsRef.current;
-    // Equal zIndex: the later object renders on top, so check it first.
-    const ordered = placedObjects.map((o, i) => ({ o, i }))
-      .sort((a, b) => ((b.o.zIndex || 0) - (a.o.zIndex || 0)) || (b.i - a.i))
-      .map(({ o }) => o);
-    const front = ordered.filter(o => (o.zIndex || 0) >= 0);
-    const back = ordered.filter(o => (o.zIndex || 0) < 0);
-    for (const id of [...front.map(o => o.id), 'body', ...back.map(o => o.id)]) {
-      const t = targets.get(id);
-      if (t && isOpaqueAt(t, x, y)) return id;
-    }
-    return null;
+  const isInTrash = (x, y, scale) => {
+    // From the design's coordinates to the screen's, where the trash can is.
+    const screenX = x * stageScale + stagePosition.x;
+    const screenY = y * stageScale + stagePosition.y;
+    const distance = Math.hypot(screenX - 30, screenY - (stageSize.height - 30));
+    // Generous detection radius so finger drags reliably register a delete.
+    return distance < Math.min(70 + (Math.max(scale - 1, 0) * 40), 130);
   };
+
+  // Everything on the canvas, for finding what's at a point.
+  const getScene = () => ({
+    order,
+    targets: attachTargetsRef.current,
+    drawings: new Map(drawings.map(d => [d.groupId, d])),
+  });
+  const pickAt = (pos) => itemsAt(
+    getScene(),
+    { x: (pos.x - stagePosition.x) / stageScale, y: (pos.y - stagePosition.y) / stageScale },
+    { scale: stageScale },
+  );
+
+  const isInSelectionBox = (pos) => {
+    const node = getNode(selectedId);
+    if (!node) return false;
+    const point = node.getAbsoluteTransform().copy().invert().point(pos);
+    const box = node.getClientRect({ skipTransform: true });
+    const scale = node.getAbsoluteScale();
+    const padding = transformerRef.current?.padding() ?? 0;
+    const padX = padding / Math.abs(scale.x);
+    const padY = padding / Math.abs(scale.y);
+    return point.x >= box.x - padX && point.x <= box.x + box.width + padX
+      && point.y >= box.y - padY && point.y <= box.y + box.height + padY;
+  };
+
+  const startPress = (e) => {
+    // A second finger means zooming. Put back anything the first one was changing.
+    if (e.evt.touches?.length > 1) {
+      pressRef.current = null;
+      if (dragRef.current) {
+        const { node } = dragRef.current;
+        dragRef.current.canceled = true;
+        transformerRef.current?.stopDrag();
+        node.stopDrag();
+      }
+      if (transformerRef.current?.isTransforming()) {
+        transformCanceledRef.current = true;
+        transformerRef.current.stopTransform(); // Calls the finish functions below.
+        transformCanceledRef.current = false;
+      }
+      return;
+    }
+    if (e.evt.button || partsLocked || e.target.hasName('_anchor')) return;
+    const pos = e.target.getStage().getPointerPosition();
+    // The selected item moves from anywhere in its box, even behind other things.
+    // Anything else has to be visible, so dragging across the body moves nothing.
+    const dragId = isInSelectionBox(pos) ? selectedId : pickAt(pos).find(item => !item.hidden)?.id;
+    pressRef.current = { x: pos.x, y: pos.y, dragId };
+  };
+
+  const continuePress = (e) => {
+    const press = pressRef.current;
+    if (!press?.dragId || dragRef.current) return;
+    if (e.evt.type === 'mousemove' && !e.evt.buttons) {
+      pressRef.current = null; // They let go outside the canvas.
+      return;
+    }
+    const pos = e.target.getStage().getPointerPosition();
+    const dx = pos.x - press.x;
+    const dy = pos.y - press.y;
+    // Low threshold so finger drags register reliably on mobile.
+    if (Math.hypot(dx, dy) <= 3) return;
+    const node = getNode(press.dragId);
+    pressRef.current = null;
+    lastTapRef.current = null;
+    if (!node) return;
+    const origin = node.position();
+    dragRef.current = { id: press.dragId, node, origin, canceled: false };
+    select(press.dragId);
+    // Catch up with the pointer before Konva takes over.
+    node.position({ x: origin.x + dx / stageScale, y: origin.y + dy / stageScale });
+    node.startDrag(e);
+  };
+
+  const endPress = (e) => {
+    const press = pressRef.current;
+    pressRef.current = null;
+    if (!press) return;
+    const pos = e.target.getStage().getPointerPosition();
+    if (Math.hypot(pos.x - press.x, pos.y - press.y) >= 5) return;
+
+    const now = Date.now();
+    const last = lastTapRef.current;
+    const repeat = last && last.id === selectedId && Math.hypot(pos.x - last.x, pos.y - last.y) <= 12;
+    if (repeat && now - last.time < 350) return; // A quick double tap counts once.
+    const ids = pickAt(pos).map(item => item.id);
+    // Tapping the same spot again picks the next item behind.
+    const id = ids[repeat ? (ids.indexOf(selectedId) + 1) % ids.length : 0] ?? null;
+    lastTapRef.current = id && { x: pos.x, y: pos.y, time: now, id };
+    select(id);
+  };
+
+  // Konva calls this after handleMouseUp.
+  const finishDrag = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+    if (drag.canceled) {
+      drag.node.position(drag.origin);
+      return;
+    }
+    const { x, y } = drag.node.position();
+    const object = placedObjects.find(o => o.id === drag.id);
+    const drawing = drawings.find(d => d.groupId === drag.id);
+    const box = drawing && inkBounds(drawing.lines);
+    if (drawing) drag.node.position(drag.origin); // Its points move instead.
+    const middle = drawing ? [box.x + box.width / 2 + x, box.y + box.height / 2 + y] : [x, y];
+    const scale = object ? Math.max(Math.abs(object.scaleX || 1), Math.abs(object.scaleY || 1)) : 1;
+    if (isInTrash(...middle, scale)) {
+      deleteItem(drag.id);
+      return;
+    }
+    saveToHistory();
+    if (drawing) setLines(prev => transformDrawing(prev, drag.id, [1, 0, 0, 1, x, y]));
+    else handleObjectChange(drag.id, { ...object, x, y });
+  };
+
+  const finishDrawingTransform = (groupId, matrix) => {
+    if (transformCanceledRef.current || matrix.every((v, i) => v === [1, 0, 0, 1, 0, 0][i])) return;
+    saveToHistory();
+    setLines(prev => transformDrawing(prev, groupId, matrix));
+  };
+
+  const finishPartTransform = (object, node, size) => {
+    if (transformCanceledRef.current) {
+      node.setAttrs({
+        x: object.x,
+        y: object.y,
+        scaleX: (object.scaleX || 1) * (object.flipped ? -1 : 1),
+        scaleY: object.scaleY || 1,
+        rotation: object.rotation || 0,
+        skewX: 0,
+        skewY: 0,
+      });
+      return;
+    }
+    // Pressing a handle without dragging it changes nothing.
+    if (node.x() === object.x && node.y() === object.y && node.rotation() === (object.rotation || 0)
+      && Math.abs(node.scaleX()) === Math.abs(object.scaleX || 1) && node.scaleY() === (object.scaleY || 1)) return;
+    saveToHistory();
+    handleObjectChange(object.id, {
+      ...object,
+      x: node.x(),
+      y: node.y(),
+      scaleX: Math.abs(node.scaleX()) * (object.flipped ? -1 : 1),
+      scaleY: node.scaleY(),
+      rotation: node.rotation(),
+      ...size,
+    });
+  };
+
+  // Frontmost part (or the body) with an opaque pixel at content point (x, y).
+  const findTargetAt = (x, y) => order.findLast((id) => {
+    const target = attachTargetsRef.current.get(id);
+    return target && isOpaqueAt(target, x, y);
+  });
 
   const handleMouseDown = (e) => {
     // Prevent default touch behavior to avoid scrolling
@@ -2019,7 +1961,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     // Track mouse/touch down position
     const stage = e.target.getStage();
     const pos = stage.getPointerPosition();
-    mouseDownPos.current = { x: pos.x, y: pos.y, time: Date.now(), onPart: e.target.name() === PART_HIT_AREA };
+    mouseDownPos.current = { x: pos.x, y: pos.y, time: Date.now(), onPart: false };
 
     // Check if clicking on the undo button (let it handle its own click)
     const clickedNode = e.target;
@@ -2038,9 +1980,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     }
 
     if (!freeDrawMode) {
-      // Don't deselect here - wait for mouseup to check if it was a tap
+      startPress(e);
       return;
     }
+    const picked = pickAt(pos).find(item => placedObjects.some(o => o.id === item.id));
+    mouseDownPos.current.onPart = !!picked && !picked.hidden;
 
     // Fill tool: recolor the clicked stroke's color group instead of drawing.
     if (fillMode) {
@@ -2071,17 +2015,16 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       let newLines;
 
       if (eraserMode && !stayInside) {
-        // One world-space stroke erases every drawing instance drawn before
-        // it, plus a local copy per attached drawing so strokes stuck to parts
-        // are erased too (and the erased spot moves with the part).
-        newLines = [{ points: [x, y], color: currentColor, size: brushSize, eraser: true, eraseAll: true, strokeId }];
+        // Every drawing gets its own copy of the stroke, and so does every
+        // part with strokes on it, so the erased spot moves with them.
+        newLines = eraserCopies({ points: [x, y], color: drawingColor, size: brushSize, strokeId }, lines);
         const attachedIds = new Set(lines.filter(l => l.attachedTo && !l.eraser).map(l => l.attachedTo));
         for (const id of attachedIds) {
           const t = targets.get(id);
           if (!t) continue;
           newLines.push({
             points: toLocal(t, x, y),
-            color: currentColor,
+            color: drawingColor,
             size: brushSize / targetScale(t),
             eraser: true,
             attachedTo: id,
@@ -2096,7 +2039,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         const t = targets.get(id);
         newLines = [{
           points: toLocal(t, x, y),
-          color: currentColor,
+          color: drawingColor,
           size: brushSize / targetScale(t),
           eraser: eraserMode,
           attachedTo: id,
@@ -2107,20 +2050,16 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         // entering free-draw mode. Its zIndex sits above everything currently
         // on the canvas so the new drawing renders on top.
         if (!currentDrawGroupRef.current) {
-          const allZ = [
-            ...placedObjects.map(o => o.zIndex || 0),
-            ...lines.filter(isGroupLine).map(l => (l.zIndex !== undefined ? l.zIndex : 0)),
-          ];
-          const maxZ = allZ.length ? Math.max(...allZ) : 0;
           currentDrawGroupRef.current = {
             id: `draw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            zIndex: maxZ + 1,
+            zIndex: topZIndex(placedObjects, drawings),
           };
         }
-        const { id: groupId, zIndex } = currentDrawGroupRef.current;
+        const { id: groupId, zIndex: firstZIndex } = currentDrawGroupRef.current;
+        const zIndex = drawings.find(d => d.groupId === groupId)?.zIndex ?? firstZIndex;
         newLines = [{
           points: [x, y],
-          color: currentColor,
+          color: drawingColor,
           size: brushSize,
           eraser: false,
           groupId,
@@ -2129,6 +2068,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         }];
       }
 
+      redoBeforeStrokeRef.current = redoHistory;
       saveToHistory();
       activeStrokeRef.current = strokeId;
       setIsDrawing(true);
@@ -2161,10 +2101,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         const strokeId = activeStrokeRef.current;
         activeStrokeRef.current = null;
         setLines(prev => prev.filter(l => l.strokeId !== strokeId));
+        dropStrokeStep();
       }
       return;
     }
 
+    if (!freeDrawMode) continuePress(e);
     if (!isDrawing) return;
 
     const stage = e.target.getStage();
@@ -2220,33 +2162,26 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     // Smooth the completed stroke (every line it spans) if we were drawing
     if (isDrawing) {
       const strokeId = activeStrokeRef.current;
-      setLines(prev => prev.map(l => (
-        l.strokeId === strokeId && l.points.length >= 6
-          ? { ...l, points: smoothDrawingStroke(l.points) }
-          : l
-      )));
+      const inStroke = (l) => l.strokeId === strokeId;
+      let changed = false;
+      flushSync(() => setLines(prev => {
+        const next = dropMissedErasers(prev.map(l => (
+          inStroke(l) && l.points.length >= 6 ? { ...l, points: smoothDrawingStroke(l.points) } : l
+        )), inStroke);
+        changed = next.some(inStroke);
+        if (!next.some(l => inStroke(l) && l.eraser)) return next;
+        // Nothing could select a drawing with nothing left to see.
+        return groupDrawings(next)
+          .filter(d => d.lines.some(inStroke) && !visibleColors(d.lines).length)
+          .reduce((left, d) => removeDrawing(left, d.groupId), next);
+      }));
+      if (!changed) dropStrokeStep();
     }
     activeStrokeRef.current = null;
 
     setIsDrawing(false);
 
-    // Check if this was a tap (not a scroll/drag) to deselect
-    if (!freeDrawMode && mouseDownPos.current) {
-      const stage = e.target.getStage();
-      const pos = stage.getPointerPosition();
-      const dx = pos.x - mouseDownPos.current.x;
-      const dy = pos.y - mouseDownPos.current.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      const timeDiff = Date.now() - mouseDownPos.current.time;
-
-      // Only deselect if it was a tap (< 5px movement, < 300ms duration) on empty space
-      const wasTap = distance < 5 && timeDiff < 300;
-      const clickedOnEmpty = e.target === stage;
-
-      if (wasTap && clickedOnEmpty) {
-        setSelectedId(null);
-      }
-    }
+    if (!freeDrawMode) endPress(e);
 
     mouseDownPos.current = null;
   };
@@ -2280,22 +2215,39 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     else attachedLinesByTarget.set(line.attachedTo, [line]);
   }
 
+  // Konva layers for the art. Each drawing needs its own, so its eraser only cuts
+  // that drawing. Neighboring parts share one, since fewer layers draw faster.
+  const artLayers = [];
+  const partsById = new Map(placedObjects.map(o => [o.id, o]));
+  const drawingsById = new Map(drawings.map(d => [d.groupId, d]));
+  let side = 'behind';
+  for (const id of order) {
+    const last = artLayers.at(-1);
+    if (id === BODY) {
+      side = 'front';
+      artLayers.push({ kind: 'body', key: BODY });
+    } else if (drawingsById.has(id)) {
+      artLayers.push({ kind: 'drawing', key: id, drawing: drawingsById.get(id) });
+    } else if (last?.kind === 'parts') {
+      last.parts.push(partsById.get(id));
+    } else {
+      const count = artLayers.filter(l => l.kind === 'parts' && l.side === side).length;
+      artLayers.push({ kind: 'parts', key: `parts-${side}-${count}`, side, parts: [partsById.get(id)] });
+    }
+  }
+
   // Draws the creature, cropped to its edges, without the on-canvas controls.
   // Null when there is nothing to draw.
   // background: 'transparent' | 'white' | 'black'
   const renderCreatureCanvas = (background, maxEdge = 8000) => {
-    // The number of layers is dynamic: every drawing group renders in its own
-    // Konva Layer, so we can't hardcode the UI layer's index. The UI controls
-    // layer is always rendered LAST, so target it by position and treat every
-    // other layer as exportable content. (Hardcoding children[3] meant the real
-    // UI layer stayed visible once any drawing existed, leaking the on-canvas
-    // buttons into the export.)
+    // The number of layers changes with the design. The on-canvas buttons are
+    // always in the last one, and every layer before it is exportable.
     const stage = stageRef.current;
     const allLayers = stage.getLayers();
     const uiLayer = allLayers[allLayers.length - 1]; // UI controls - hidden during export
     const contentLayers = allLayers.slice(0, -1);
-    // The selected object's handles live in its content layer. Hide them before
-    // measuring, so they aren't drawn and don't widen the crop.
+    // The selection handles have a layer of their own. Hide them before measuring,
+    // so they aren't drawn and don't widen the crop.
     const handles = stage.find('Transformer');
     const setControlsVisible = (visible) => {
       uiLayer?.visible(visible);
@@ -2472,6 +2424,22 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (contestDesign) URL.revokeObjectURL(contestDesign.url);
     setContestDesign(null);
   };
+
+  // One for each color in the selected drawing.
+  const drawingRowPickers = drawingRows.length > 0 && (
+    <div className="space-y-2">
+      <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>colors in this drawing</p>
+      {drawingRows.map((color, i) => (
+        <ColorPicker
+          key={i}
+          color={color}
+          onChange={(newColor) => handleDrawingRowChange(color, newColor)}
+          onActivate={() => openDrawingRow(color)}
+          label={`color ${i + 1}`}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <motion.div
@@ -2728,9 +2696,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           </div>
 
           {/* Selected Object Controls - Desktop/Landscape */}
-          {selectedId && (
+          {(selectedPart || selectedDrawing) && (
             <div className="mb-6 hidden portrait:max-md:hidden md:block">
-              <PanelHeading centered theme={currentTheme} n={5} className="text-xl mb-3">Selected Object</PanelHeading>
+              <PanelHeading centered theme={currentTheme} n={5} className="text-xl mb-3">{selectedDrawing ? 'Selected Drawing' : 'Selected Object'}</PanelHeading>
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -2739,7 +2707,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
                     }}
-                    onClick={handleFlipObject}
+                    onClick={handleFlip}
                   >
                     ↔️ Flip
                   </button>
@@ -2749,7 +2717,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
                     }}
-                    onClick={handleDuplicateObject}
+                    onClick={handleDuplicate}
                   >
                     📋 Duplicate
                   </button>
@@ -2804,13 +2772,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       : 'rgba(255, 100, 100, 0.2)',
                     color: currentTheme?.id === 'midnightVelvetMeadow' ? '#ff9999' : '#cc0000',
                   }}
-                  onClick={() => {
-                    saveToHistory();
-                    removeObject(selectedId);
-                    setSelectedId(null);
-                  }}
+                  onClick={() => deleteItem(selectedId)}
                 >
-                  🗑️ Delete Object
+                  🗑️ {selectedDrawing ? 'Delete Drawing' : 'Delete Object'}
                 </button>
               </div>
             </div>
@@ -2859,24 +2823,33 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               label="Body Outline"
             />
 
-            {/* Also the pen and fill color, so it shows while drawing too */}
-            {(selectedId || freeDrawMode) && (
+            {freeDrawMode && (
               <ColorPicker
-                color={placedObjects.find(obj => obj.id === selectedId)?.color || currentColor}
-                onChange={handleColorChange}
-                onActivate={() => setActiveColorTarget('objectColor')}
-                label="Object/Drawing Color"
+                color={drawingColor}
+                onChange={handleDrawingColorChange}
+                onActivate={() => setActiveColorTarget('drawing')}
+                label="Drawing Color"
               />
             )}
 
-            {selectedId && (
-              <ColorPicker
-                color={placedObjects.find(obj => obj.id === selectedId)?.outlineColor || '#000000'}
-                onChange={handleObjectOutlineColorChange}
-                onActivate={() => setActiveColorTarget('objectOutline')}
-                label="Object Outline"
-              />
+            {selectedPart && (
+              <>
+                <ColorPicker
+                  color={selectedPart.color || currentColor}
+                  onChange={handleObjectColorChange}
+                  onActivate={() => setActiveColorTarget('objectColor')}
+                  label="Object Color"
+                />
+                <ColorPicker
+                  color={selectedPart.outlineColor || '#000000'}
+                  onChange={handleObjectOutlineColorChange}
+                  onActivate={() => setActiveColorTarget('objectOutline')}
+                  label="Object Outline"
+                />
+              </>
             )}
+
+            {drawingRowPickers}
           </div>
 
           {/* Colors & Object - Mobile Portrait Only */}
@@ -2897,7 +2870,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   color: 'var(--text-primary)',
                   opacity: selectedId ? 1 : 0.5,
                 }}
-                onClick={handleDuplicateObject}
+                onClick={handleDuplicate}
                 disabled={!selectedId}
               >
                 📋 Duplicate
@@ -2925,13 +2898,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               </button>
             </div>
 
-            {/* Object/Drawing Color with To Back button */}
+            {/* Object Color with Backward button */}
             <div className="flex items-center justify-between gap-2">
-              <ColorPicker
-                color={placedObjects.find(obj => obj.id === selectedId)?.color || currentColor}
-                onChange={handleColorChange}
-                label="Object/Drawing Color"
-              />
+              {!selectedDrawing && (
+                <ColorPicker
+                  color={selectedPart?.color || currentColor}
+                  onChange={handleObjectColorChange}
+                  label="Object Color"
+                />
+              )}
               <button
                 className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
@@ -2948,11 +2923,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
             {/* Object Outline with Flip button */}
             <div className="flex items-center justify-between gap-2">
-              <ColorPicker
-                color={placedObjects.find(obj => obj.id === selectedId)?.outlineColor || '#000000'}
-                onChange={handleObjectOutlineColorChange}
-                label="Object Outline"
-              />
+              {!selectedDrawing && (
+                <ColorPicker
+                  color={selectedPart?.outlineColor || '#000000'}
+                  onChange={handleObjectOutlineColorChange}
+                  label="Object Outline"
+                />
+              )}
               <button
                 className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
@@ -2960,12 +2937,17 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   color: 'var(--text-primary)',
                   opacity: selectedId ? 1 : 0.5,
                 }}
-                onClick={handleFlipObject}
+                onClick={handleFlip}
                 disabled={!selectedId}
               >
                 ↔️ Flip
               </button>
             </div>
+
+            {freeDrawMode && (
+              <ColorPicker color={drawingColor} onChange={handleDrawingColorChange} label="Drawing Color" />
+            )}
+            {drawingRowPickers}
           </div>
 
           {/* Actions */}
@@ -3057,152 +3039,60 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 touchAction: 'none', // Prevent touch scrolling on canvas
               }}
             >
-              {/* Bottom: objects with zIndex < 0 render behind the body */}
-              <Layer>
-                {placedObjects
-                  .filter(obj => (obj.zIndex || 0) < 0)
-                  .slice()
-                  .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
-                  .map((obj) => (
-                    <DraggableImage
-                      key={obj.id}
-                      object={obj}
-                      isSelected={obj.id === selectedId}
-                      onSelect={() => setSelectedId(obj.id)}
-                      onChange={(newAttrs) => handleObjectChange(obj.id, newAttrs)}
-                      onDelete={() => removeObject(obj.id)}
-                      onTransformStart={handleTransformStart}
-                      onDragStart={handleDragStart}
-                      locked={partsLocked}
-                      viewGestureRef={viewGestureRef}
-                      attachedLines={attachedLinesByTarget.get(obj.id)}
-                      onTargetChange={handleTargetChange}
-                      stageSize={stageSize}
-                      stageScale={stageScale}
-                      stagePosition={stagePosition}
-                      currentTheme={currentTheme}
-                    />
-                  ))}
-
-                {/* Body */}
-                {selectedBody && (
-                  <BodyImage
-                    body={selectedBody}
-                    x={stageSize.width / 2}
-                    y={stageSize.height / 2}
-                    onClick={() => setSelectedId(null)}
-                    stageSize={stageSize}
-                    bodySizeMultiplier={bodySizeMultiplier}
-                    attachedLines={attachedLinesByTarget.get('body')}
-                    onTargetChange={handleTargetChange}
-                  />
-                )}
-              </Layer>
-
-              {/* Above the body: objects (zIndex >= 0) and drawing groups
-                  interleaved by zIndex. Each drawing group renders in its own
-                  Konva Layer (so destination-out erasing only affects drawn
-                  strokes, never objects), with listening={false}
-                  so taps pass through to objects underneath. Consecutive
-                  objects share a single layer for performance. */}
-              {(() => {
-                // Collect drawing groups from the lines array, in drawing
-                // order. An eraseAll stroke joins every group that exists at
-                // that point, so it erases earlier strokes in every instance
-                // but not anything drawn after it.
-                const groupMap = new Map();
-                for (const line of lines) {
-                  if (line.attachedTo) continue;
-                  if (line.eraseAll) {
-                    for (const g of groupMap.values()) g.lines.push(line);
-                    continue;
-                  }
-                  const id = line.groupId || 'legacy';
-                  if (!groupMap.has(id)) {
-                    groupMap.set(id, {
-                      groupId: id,
-                      zIndex: line.zIndex !== undefined ? line.zIndex : 0,
-                      lines: [],
-                    });
-                  }
-                  groupMap.get(id).lines.push(line);
-                }
-
-                const items = [
-                  ...placedObjects
-                    .filter(obj => (obj.zIndex || 0) >= 0)
-                    .map(obj => ({ kind: 'object', z: obj.zIndex || 0, data: obj })),
-                  ...Array.from(groupMap.values())
-                    .map(g => ({ kind: 'drawing', z: g.zIndex, data: g })),
-                ].sort((a, b) => a.z - b.z);
-
-                // Group consecutive objects so they share a layer.
-                const layers = [];
-                let pendingObjects = null;
-                const flush = () => {
-                  if (pendingObjects && pendingObjects.length) {
-                    layers.push({ kind: 'objects', items: pendingObjects });
-                  }
-                  pendingObjects = null;
-                };
-                for (const item of items) {
-                  if (item.kind === 'object') {
-                    if (!pendingObjects) pendingObjects = [];
-                    pendingObjects.push(item.data);
-                  } else {
-                    flush();
-                    layers.push({ kind: 'drawing', group: item.data });
-                  }
-                }
-                flush();
-
-                return layers.map((layer, i) => {
-                  if (layer.kind === 'drawing') {
-                    return (
-                      <Layer key={`draw-${layer.group.groupId}`} listening={false}>
-                        {layer.group.lines.map((line, j) => (
-                          <Line
-                            key={j}
-                            points={line.points}
-                            stroke={line.color}
-                            strokeWidth={line.size}
-                            tension={0.5}
-                            lineCap="round"
-                            lineJoin="round"
-                            globalCompositeOperation={line.eraser ? 'destination-out' : 'source-over'}
-                          />
-                        ))}
-                      </Layer>
-                    );
-                  }
-                  return (
-                    <Layer key={`obj-${i}`}>
-                      {layer.items.map((obj) => (
-                        <DraggableImage
-                          key={obj.id}
-                          object={obj}
-                          isSelected={obj.id === selectedId}
-                          onSelect={() => setSelectedId(obj.id)}
-                          onChange={(newAttrs) => handleObjectChange(obj.id, newAttrs)}
-                          onDelete={() => removeObject(obj.id)}
-                          onTransformStart={handleTransformStart}
-                          onDragStart={handleDragStart}
-                          locked={partsLocked}
-                          viewGestureRef={viewGestureRef}
-                          attachedLines={attachedLinesByTarget.get(obj.id)}
-                          onTargetChange={handleTargetChange}
-                          stageSize={stageSize}
-                          stageScale={stageScale}
-                          stagePosition={stagePosition}
-                          currentTheme={currentTheme}
-                        />
-                      ))}
+              {/* Art, from the back to the front. The Stage's handlers decide what a
+                  tap picks, so no art layer listens. */}
+              {artLayers.map((layer) => {
+                if (layer.kind === 'body') {
+                  return selectedBody && (
+                    <Layer key={layer.key} listening={false}>
+                      <BodyImage
+                        body={selectedBody}
+                        x={stageSize.width / 2}
+                        y={stageSize.height / 2}
+                        stageSize={stageSize}
+                        bodySizeMultiplier={bodySizeMultiplier}
+                        attachedLines={attachedLinesByTarget.get(BODY)}
+                        onTargetChange={handleTargetChange}
+                      />
                     </Layer>
                   );
-                });
-              })()}
+                }
+                if (layer.kind === 'drawing') {
+                  return (
+                    <DrawingLayer
+                      key={layer.key}
+                      drawing={layer.drawing}
+                      onNode={handleNode}
+                      onDragEnd={finishDrag}
+                      onTransformEnd={(matrix) => finishDrawingTransform(layer.key, matrix)}
+                    />
+                  );
+                }
+                return (
+                  <Layer key={layer.key} listening={false}>
+                    {layer.parts.map((obj) => (
+                      <PartImage
+                        key={obj.id}
+                        object={obj}
+                        onNode={handleNode}
+                        onDragEnd={finishDrag}
+                        onTransformEnd={(node, size) => finishPartTransform(obj, node, size)}
+                        attachedLines={attachedLinesByTarget.get(obj.id)}
+                        onTargetChange={handleTargetChange}
+                      />
+                    ))}
+                  </Layer>
+                );
+              })}
 
-              {/* Layer 4: UI Controls (NOT exported) */}
+              <SelectionHandles
+                transformerRef={transformerRef}
+                selectedId={partsLocked ? null : selectedId}
+                getNode={getNode}
+                theme={currentTheme}
+              />
+
+              {/* Last layer: UI Controls (NOT exported) */}
               <Layer
                 scaleX={1 / stageScale}
                 scaleY={1 / stageScale}
@@ -3354,6 +3244,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       onPress={() => {
                         const newMode = !freeDrawMode;
                         setFreeDrawMode(newMode);
+                        select(null);
+                        setActiveColorTarget(newMode ? 'drawing' : 'objectColor');
                         if (newMode) trackEvent('drawing_mode_enabled');
                         // Always reset to the pen when toggling draw mode.
                         setEraserMode(false);
@@ -3713,24 +3605,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               {mobileActiveTab === 'colors' && (
                 <ColorsTabContent
                   selectedBody={selectedBody}
-                  selectedId={selectedId}
-                  placedObjects={placedObjects}
+                  selectedPart={selectedPart}
+                  selectedDrawing={selectedDrawing}
+                  drawingRows={drawingRows}
                   currentColor={currentColor}
+                  drawingColor={drawingColor}
                   onBodyColorChange={handleBodyColorChange}
                   onBodyOutlineColorChange={handleBodyOutlineColorChange}
-                  onObjectColorChange={(newColor, isOutline) => {
-                    if (isOutline) {
-                      handleObjectOutlineColorChange(newColor);
-                    } else {
-                      handleColorChange(newColor);
-                    }
-                  }}
-                  onDrawingColorChange={(newColor) => {
-                    setActiveColorTarget('drawing');
-                    setCurrentColor(newColor);
-                    addRecentColor(newColor);
-                  }}
-                  onHistorySave={saveToHistory}
+                  onObjectColorChange={handleObjectColorChange}
+                  onObjectOutlineColorChange={handleObjectOutlineColorChange}
+                  onDrawingColorChange={handleDrawingColorChange}
+                  onDrawingRowChange={handleDrawingRowChange}
+                  onDrawingRowOpen={openDrawingRow}
                   recentColors={swatches}
                   onRecentColorClick={handleRecentColorClick}
                   onSetActiveTarget={setActiveColorTarget}
@@ -3741,16 +3627,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               {mobileActiveTab === 'edit' && (
                 <EditTabContent
                   selectedId={selectedId}
-                  onFlip={handleFlipObject}
-                  onDuplicate={handleDuplicateObject}
+                  isDrawing={!!selectedDrawing}
+                  onFlip={handleFlip}
+                  onDuplicate={handleDuplicate}
                   onBringForward={() => handleMoveLayer('up')}
                   onSendBackward={() => handleMoveLayer('down')}
                   onMoveToFront={() => handleMoveLayer('front')}
                   onMoveToBack={() => handleMoveLayer('back')}
-                  onDelete={() => {
-                    removeObject(selectedId);
-                    setSelectedId(null);
-                  }}
+                  onDelete={() => deleteItem(selectedId)}
                   theme={currentTheme}
                 />
               )}

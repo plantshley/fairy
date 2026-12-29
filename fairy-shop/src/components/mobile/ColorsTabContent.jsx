@@ -3,14 +3,18 @@ import { PanelHeading } from '../PanelHeading';
 
 export const ColorsTabContent = ({
   selectedBody,
-  selectedId,
-  placedObjects,
-  currentColor,
+  selectedPart,
+  selectedDrawing,
+  drawingRows = [], // The colors in the selected drawing.
+  currentColor, // For the next part.
+  drawingColor, // For the pen and fill.
   onBodyColorChange,
   onBodyOutlineColorChange,
   onObjectColorChange,
+  onObjectOutlineColorChange,
   onDrawingColorChange,
-  onHistorySave,
+  onDrawingRowChange,
+  onDrawingRowOpen,
   recentColors = [],
   onRecentColorClick,
   onSetActiveTarget,
@@ -18,10 +22,6 @@ export const ColorsTabContent = ({
 }) => {
   const isDarkTheme = theme?.id === 'midnightVelvetMeadow';
   const hasBody = !!selectedBody;
-  const hasSelectedObject = !!selectedId;
-
-  // Get selected object's current colors
-  const selectedObject = placedObjects?.find((obj) => obj.id === selectedId);
 
   const colorRowStyle = {
     backgroundColor: isDarkTheme ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)',
@@ -87,45 +87,71 @@ export const ColorsTabContent = ({
           )}
         </div>
 
-        {/* Object/Drawing Color - Combined */}
-        <div className="p-2 rounded-xl" style={colorRowStyle}>
-          <div className="flex flex-col items-center space-y-1">
-            <span className="text-xs sm:text-sm md:text-base font-medium text-center" style={{ color: 'var(--text-secondary)' }}>
-              Object/Drawing Color
+        {selectedDrawing ? (
+          <div className="p-2 rounded-xl col-span-2" style={colorRowStyle}>
+            <span className="text-xs sm:text-sm md:text-base font-medium block text-center mb-1" style={{ color: 'var(--text-secondary)' }}>
+              colors in this drawing
             </span>
-            <ColorPicker
-              color={selectedObject?.color || currentColor}
-              onChange={(newColor) => {
-                onDrawingColorChange(newColor);
-                if (selectedObject) {
-                  onHistorySave?.();
-                  onObjectColorChange?.(newColor);
-                }
-              }}
-              onActivate={() => onSetActiveTarget?.(selectedObject ? 'objectColor' : 'drawing')}
-            />
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+              {drawingRows.map((color, i) => (
+                <ColorPicker
+                  key={i}
+                  color={color}
+                  onChange={(newColor) => onDrawingRowChange(color, newColor)}
+                  onActivate={() => onDrawingRowOpen(color)}
+                  label={`color ${i + 1}`}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Object Color: the selected part, and the next one added */}
+            <div className="p-2 rounded-xl" style={colorRowStyle}>
+              <div className="flex flex-col items-center space-y-1">
+                <span className="text-xs sm:text-sm md:text-base font-medium text-center" style={{ color: 'var(--text-secondary)' }}>
+                  Object Color
+                </span>
+                <ColorPicker
+                  color={selectedPart?.color || currentColor}
+                  onChange={onObjectColorChange}
+                  onActivate={() => onSetActiveTarget?.('objectColor')}
+                />
+              </div>
+            </div>
 
-        {/* Object Outline Color */}
-        <div
-          className="p-2 rounded-xl"
-          style={{
-            ...colorRowStyle,
-            ...(hasSelectedObject ? {} : disabledStyle),
-          }}
-        >
+            {/* Object Outline Color */}
+            <div
+              className="p-2 rounded-xl"
+              style={{
+                ...colorRowStyle,
+                ...(selectedPart ? {} : disabledStyle),
+              }}
+            >
+              <div className="flex flex-col items-center space-y-1">
+                <span className="text-xs sm:text-sm md:text-base font-medium text-center" style={{ color: 'var(--text-secondary)' }}>
+                  Object Outline
+                </span>
+                <ColorPicker
+                  color={selectedPart?.outlineColor || '#000000'}
+                  onChange={onObjectOutlineColorChange}
+                  onActivate={() => onSetActiveTarget?.('objectOutline')}
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Drawing Color: the pen and fill */}
+        <div className="p-2 rounded-xl col-span-2" style={colorRowStyle}>
           <div className="flex flex-col items-center space-y-1">
             <span className="text-xs sm:text-sm md:text-base font-medium text-center" style={{ color: 'var(--text-secondary)' }}>
-              Object Outline
+              Drawing Color
             </span>
             <ColorPicker
-              color={selectedObject?.outlineColor || '#000000'}
-              onChange={(newColor) => {
-                onHistorySave?.();
-                onObjectColorChange?.(newColor, true); // true = outline
-              }}
-              onActivate={() => onSetActiveTarget?.('objectOutline')}
+              color={drawingColor}
+              onChange={onDrawingColorChange}
+              onActivate={() => onSetActiveTarget?.('drawing')}
             />
           </div>
         </div>
