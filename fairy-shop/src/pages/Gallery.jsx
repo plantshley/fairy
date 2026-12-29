@@ -181,13 +181,13 @@ export const Gallery = ({ currentTheme }) => {
         className="page-enter w-full min-h-dvh flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
         {...pageExit}
       >
-        {/* Back button centered over the title on phones, beside it from sm up.
-            The side padding there clears the music button, which is fixed in the
-            corner below lg. */}
-        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex flex-col sm:flex-row items-center sm:justify-between gap-y-3 sm:px-7 lg:px-0">
+        {/* On phones the back button is small and top right, above the title. From
+            sm up it's to the left of the title, and the side padding clears
+            the music button, which is fixed in the corner below lg. */}
+        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex flex-col sm:flex-row items-center sm:justify-between gap-y-2 px-2 sm:px-7 lg:px-0">
           <button
             type="button"
-            className="soft-hover flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-sm sm:text-lg"
+            className="text-glow relative self-end sm:self-auto flex items-center px-2.5 sm:px-4 py-0.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm before:absolute before:-inset-2.5 before:content-[''] sm:before:hidden"
             style={{
               background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
               color: 'white',
@@ -201,7 +201,7 @@ export const Gallery = ({ currentTheme }) => {
             <TextReveal key={selectedCategory.id} text={`${decoLeft} ${selectedCategory.name} ${decoRight}`} gradient delay={150} />
           </h1>
 
-          <div className="hidden sm:block w-24" /> {/* Spacer for centering */}
+          <div className="hidden sm:block w-[5.5rem]" /> {/* Spacer for centering */}
         </div>
 
         {/* Category navigation tabs */}
@@ -210,7 +210,7 @@ export const Gallery = ({ currentTheme }) => {
             <button
               key={cat.id}
               type="button"
-              className="soft-hover px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm"
+              className={`${selectedCategory.id === cat.id ? 'text-glow' : 'soft-hover'} px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm`}
               style={{
                 background: selectedCategory.id === cat.id
                   ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'

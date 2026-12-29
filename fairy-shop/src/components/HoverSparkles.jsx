@@ -81,7 +81,9 @@ const startSparkles = (canvas, colors) => {
       ctx.setTransform(cos, sin, -sin, cos, star.x * width * ratio, star.y * height * ratio);
       ctx.globalAlpha = glow;
       ctx.fillStyle = star.color;
-      drawStar(ctx, star.size * (0.6 + 0.4 * glow));
+      // Shrinks near the edge, so it's never cut off there.
+      const room = Math.min(star.x * width, (1 - star.x) * width, star.y * height, (1 - star.y) * height);
+      if (room > 0) drawStar(ctx, Math.min(star.size * (0.6 + 0.4 * glow), room));
     });
   };
 

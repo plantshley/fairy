@@ -60,7 +60,7 @@ const ExportModal = ({ onExport, onClose, theme }) => {
   const isDarkTheme = theme?.id === 'midnightVelvetMeadow';
   return createPortal(
     <motion.div
-      className="fixed inset-0 z-[60] bg-black/30 backdrop-blur-sm flex items-center justify-center px-4"
+      className="lowercase-ui fixed inset-0 z-[60] bg-black/30 backdrop-blur-sm flex items-center justify-center px-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onClick={onClose}

@@ -195,7 +195,7 @@ body {
     ));
     background-size: 100% 400%;
     background-position: 0 50%;
-    animation: gradient-pan 15s ease-in-out infinite;
+    animation: gradient-pan var(--gradient-time, 15s) cubic-bezier(0.37, 0, 0.63, 1) infinite;
     will-change: transform;
   }
 }
@@ -343,56 +343,49 @@ body:not(.reduce-motion) .title-sparkle {
 /* ---------------------------------------------------------------
    Hover
    ---------------------------------------------------------------
-   Buttons glow instead of growing. .soft-hover is for anything with a
-   background; .soft-hover-icon follows the shape of transparent art. The theme
-   picker creature and the Gallery's images grow a little instead (.soft-grow),
-   and the buttons inside the picker get a band of light (.sheen-hover). */
+   Nothing changes size, apart from the theme picker creature and the Gallery's
+   images (.soft-grow) and the color swatches (.swatch-hover), which grow a little.
+     .soft-hover       tints a button's background, like the nav tabs
+     .text-glow        makes the text glow, for buttons filled with the theme's
+                       accent colors (use GlowText if it has emojis)
+     .soft-hover-icon  makes transparent art glow, following its shape
+   The theme buttons in the picker get that theme's stars instead. */
 :root {
-  --hover-glow: 0 0 12px 2px rgba(255, 255, 255, 0.6),
-    0 0 22px 5px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  --text-glow: 0 0 6px rgba(255, 255, 255, 0.6), 0 0 14px rgba(255, 255, 255, 0.45);
+  /* An inset shadow, so it lies over any background and can fade in. It only
+     fades if the resting shadow is inset too. */
+  --hover-tint: inset 0 0 0 10rem color-mix(in srgb, var(--accent-primary) 24%, transparent);
+  --no-tint: inset 0 0 0 10rem transparent;
 }
 
-.theme-dark {
-  --hover-glow: 0 0 12px 1px rgba(255, 255, 255, 0.2),
-    0 0 22px 5px color-mix(in srgb, var(--accent-primary) 55%, transparent);
-}
-
+/* The --tw- variables keep Tailwind's own shadow and focus ring. */
 .soft-hover {
-  transition: box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--no-tint), var(--tw-shadow, 0 0 #0000);
+}
+
+/* Both properties are on both classes, so a button can swap between them when it's
+   selected without either effect cutting off. */
+.soft-hover,
+.text-glow {
+  transition: text-shadow 350ms var(--ease-soft), box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
 }
 
 .soft-hover-icon {
   transition: filter 350ms var(--ease-soft);
 }
 
-.soft-grow {
+.soft-grow,
+.swatch-hover {
   transition: transform 500ms var(--ease-soft);
-}
-
-.sheen-hover {
-  position: relative;
-  overflow: hidden;
-}
-
-.sheen-hover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.4) 50%, transparent 65%);
-  transform: translateX(-100%);
-  pointer-events: none;
-}
-
-@keyframes sheen {
-  to {
-    transform: translateX(100%);
-  }
 }
 
 @media (hover: hover) {
   .soft-hover:hover:not(:disabled) {
-    box-shadow: var(--hover-glow);
-    filter: brightness(1.04);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--hover-tint), var(--tw-shadow, 0 0 #0000);
+  }
+
+  .text-glow:hover:not(:disabled) {
+    text-shadow: var(--text-glow);
   }
 
   .soft-hover-icon:hover {
@@ -403,8 +396,8 @@ body:not(.reduce-motion) .title-sparkle {
     transform: scale(1.06);
   }
 
-  .sheen-hover:hover::after {
-    animation: sheen 1100ms var(--ease-gentle);
+  .swatch-hover:hover:not(:disabled) {
+    transform: scale(1.15);
   }
 
   .nav-tab:not([aria-current]):hover {
@@ -412,7 +405,8 @@ body:not(.reduce-motion) .title-sparkle {
   }
 }
 
-.soft-hover:active:not(:disabled) {
+.soft-hover:active:not(:disabled),
+.text-glow:active:not(:disabled) {
   filter: brightness(0.95);
 }
 
@@ -567,31 +561,10 @@ a:hover > .link-card {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Compact "adopt" button for the shop grid: the Links-page gradient and
-   shine-slide sweep (see .link-card-shine above). Pair it with .soft-hover. */
+/* Compact "adopt" button for the shop grid. Pair it with .text-glow. */
 .adopt-btn {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   color: #fff;
-}
-
-.adopt-btn::after {
-  content: '';
-  position: absolute;
-  left: -6rem;
-  top: -50%;
-  height: 200%;
-  width: 1.5rem;
-  background: rgba(255, 255, 255, 0.25);
-  transform: rotate(30deg);
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.adopt-btn:hover::after {
-  visibility: visible;
-  animation: shine-slide 1s ease-out forwards;
 }
 
 @keyframes fairy-sparkle {
@@ -780,3 +753,16 @@ body.theme-cursor-active,
 body.theme-cursor-active * {
   cursor: none !important;
 }
+
+/* The decoration before each build panel heading, colored like the ones on the customs form. */
+.panel-deco { margin-inline: 0 0.4em; font-weight: 400; color: var(--accent-primary); }
+.panel-deco:last-child:not(:first-child) { margin-inline: 0.4em 0; }
+.theme-dark .panel-deco { color: var(--sparkle-color); }
+.theme-pixel .panel-deco { color: var(--d-pink-3); }
+.high-contrast .panel-deco { display: none; }
+
+/* The build page and its pop-ups. Buttons don't inherit this on their own, and text
+   people type keeps its capitals. */
+.lowercase-ui,
+.lowercase-ui button { text-transform: lowercase; }
+.lowercase-ui :is(input, textarea) { text-transform: none; }

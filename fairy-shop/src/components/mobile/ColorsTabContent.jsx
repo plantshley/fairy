@@ -1,4 +1,5 @@
 import { ColorPicker } from '../ColorPicker';
+import { PanelHeading } from '../PanelHeading';
 
 export const ColorsTabContent = ({
   selectedBody,
@@ -33,12 +34,7 @@ export const ColorsTabContent = ({
 
   return (
     <div className="pb-4">
-      <h3
-        className="font-bonbon tracking-wider text-lg sm:text-xl md:text-2xl font-bold text-center mb-3"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        Colors
-      </h3>
+      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">Colors</PanelHeading>
 
       <div className="grid grid-cols-2 gap-2">
         {/* Body Color */}
@@ -146,7 +142,7 @@ export const ColorsTabContent = ({
               <button
                 key={recentColor}
                 type="button"
-                className="w-6 h-6 rounded-full border-2 transition-transform active:scale-90"
+                className="w-6 h-6 rounded-full border-2 swatch-hover active:scale-90"
                 style={{
                   backgroundColor: recentColor,
                   borderColor: recentColor === '#ffffff'

@@ -6,7 +6,7 @@
    readable-fonts a11y toggle can override them.
    ========================================================= */
 
-@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Pacifico&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Pacifico&family=Pixelify+Sans:wght@400;500;600;700&display=swap');
 
 /* Rainyhearts — pixel display font. Bundled from src/assets so Vite hashes it
    and rewrites the URL for the production base path (public/ + absolute url()
@@ -14,6 +14,15 @@
 @font-face {
   font-family: 'Rainyhearts';
   src: url('../assets/fonts/rainyhearts.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* The regular Silkscreen, declared for every weight so bold text in it is never
+   bold. Google's version comes with a bold file that is much heavier. */
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('../assets/fonts/silkscreen.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: swap;
 }
 
@@ -401,15 +410,23 @@
   --font-body: 'Silkscreen', 'Pixelify Sans', monospace;
 }
 
-/* Silkscreen only has capitals and runs wide, so the theme picker uses the title
-   font for everything. */
-.theme-pixel:not(.accessible-fonts) .theme-picker {
+/* Silkscreen only has capitals and runs wide, so the theme picker and accessibility
+   panel use the title font for everything. */
+.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel) {
   --font-decorative: var(--font-heading);
   font-family: var(--font-heading);
 }
-.theme-pixel:not(.accessible-fonts) .theme-picker .font-bonbon {
+.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel) .font-bonbon {
   font-size: 1.25rem;
   line-height: 1.3;
+}
+
+/* The build page's section dropdowns use the title font too. */
+.theme-pixel:not(.accessible-fonts) .pixel-build button > .font-bonbon {
+  font-family: var(--font-heading);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  text-transform: lowercase;
 }
 
 /* Square the rounded chrome and swap glassy panels for hard pixel borders.

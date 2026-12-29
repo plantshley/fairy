@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
+import { GlowText } from '../components/GlowText';
 import { ShopProductCard } from '../components/ShopProductCard';
 import { GalleryLightbox } from '../components/GalleryLightbox';
 import { useProductLightbox } from '../hooks/useProductImages';
@@ -56,7 +57,7 @@ export const Shop = ({ currentTheme }) => {
           <button
             key={cat.id}
             type="button"
-            className="soft-hover px-2.5 sm:px-4 py-1 sm:py-2 rounded-full font-bonbon tracking-wider text-[10px] sm:text-sm"
+            className={`${selectedCategory === cat.id ? 'text-glow' : 'soft-hover'} px-2.5 sm:px-4 py-1 sm:py-2 rounded-full font-bonbon tracking-wider text-[10px] sm:text-sm`}
             style={{
               background:
                 selectedCategory === cat.id
@@ -68,7 +69,7 @@ export const Shop = ({ currentTheme }) => {
             }}
             onClick={() => setSelectedCategory(cat.id)}
           >
-            {cat.label}
+            <GlowText>{cat.label}</GlowText>
           </button>
         ))}
       </div>

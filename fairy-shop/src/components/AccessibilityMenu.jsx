@@ -8,7 +8,7 @@ import { FONT_SCALE_MIN, FONT_SCALE_MAX, FONT_SCALE_STEP } from '../hooks/useAcc
 // recreated on every render).
 const ToggleRow = ({ label, active, onClick, glyph }) => (
   <motion.button
-    className="w-full px-3 py-2 rounded-xl font-bonbon text-sm transition-all text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-1"
+    className={`${active ? 'text-glow' : 'soft-hover'} w-full px-3 py-2 rounded-xl font-bonbon text-sm text-left flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-1`}
     style={{
       background: active
         ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
@@ -170,7 +170,7 @@ export const AccessibilityMenu = ({
               <motion.div
                 ref={panelRef}
                 tabIndex={-1}
-                className="backdrop-blur-md rounded-3xl shadow-2xl p-5 w-full focus:outline-none"
+                className="a11y-panel backdrop-blur-md rounded-3xl shadow-2xl p-5 w-full focus:outline-none"
                 style={{
                   maxWidth: '22rem',
                   backgroundColor: isDarkTheme ? 'rgba(42, 16, 53, 0.95)' : 'rgba(255, 255, 255, 0.95)',
@@ -184,7 +184,7 @@ export const AccessibilityMenu = ({
                 onClick={(e) => e.stopPropagation()}
               >
                 <h2 className="font-kalnia text-2xl mb-4 gradient-text text-center">
-                  ✧ Accessibility ✧
+                  ✧ accessibility ✧
                 </h2>
 
                 {/* Text size */}
@@ -193,11 +193,11 @@ export const AccessibilityMenu = ({
                     className="font-bonbon text-sm mb-1 px-1"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Text size
+                    text size
                   </div>
                   <div className="flex items-center gap-2">
                     <motion.button
-                      className="flex-1 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 disabled:opacity-40"
+                      className="soft-hover flex-1 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 disabled:opacity-40"
                       style={{ background: 'var(--accent-secondary)', color: 'var(--text-primary)' }}
                       onClick={decreaseFont}
                       disabled={fontScale <= FONT_SCALE_MIN}
@@ -214,7 +214,7 @@ export const AccessibilityMenu = ({
                       {fontPct}%
                     </span>
                     <motion.button
-                      className="flex-1 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 disabled:opacity-40"
+                      className="soft-hover flex-1 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 disabled:opacity-40"
                       style={{ background: 'var(--accent-secondary)', color: 'var(--text-primary)' }}
                       onClick={increaseFont}
                       disabled={fontScale >= FONT_SCALE_MAX}
@@ -232,7 +232,7 @@ export const AccessibilityMenu = ({
                 <div className="space-y-1">
                   <ToggleRow
                     label="readable font"
-                    glyph="Aa"
+                    glyph="aa"
                     active={readableFonts}
                     onClick={handleToggle(toggleReadableFonts, 'accessible_fonts_toggled', readableFonts)}
                   />
@@ -254,20 +254,20 @@ export const AccessibilityMenu = ({
 
                 <div className="flex gap-2">
                   <motion.button
-                    className="flex-1 py-2 px-4 rounded-full font-medium focus:outline-none focus:ring-2"
+                    className="soft-hover flex-1 py-2 px-4 rounded-full font-medium focus:outline-none focus:ring-2"
                     style={{ background: dividerColor, color: 'var(--text-primary)' }}
                     onClick={handleReset}
                     whileTap={{ scale: 0.95 }}
                   >
-                    Reset
+                    reset
                   </motion.button>
                   <motion.button
-                    className="flex-1 py-2 px-4 rounded-full font-medium focus:outline-none focus:ring-2"
+                    className="text-glow flex-1 py-2 px-4 rounded-full font-medium focus:outline-none focus:ring-2"
                     style={{ background: 'var(--accent-primary)', color: 'white' }}
                     onClick={() => setIsOpen(false)}
                     whileTap={{ scale: 0.95 }}
                   >
-                    Close ⋆˚✿
+                    close ⋆˚✿
                   </motion.button>
                 </div>
               </motion.div>

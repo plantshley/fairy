@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { PanelHeading } from '../PanelHeading';
 
 export const BodyTypeTabContent = ({
   bodyTypes,
@@ -13,12 +14,7 @@ export const BodyTypeTabContent = ({
 
   return (
     <div className="space-y-4">
-      <h3
-        className="font-bonbon tracking-wider text-lg sm:text-xl md:text-2xl font-bold text-center"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        Choose Your Body
-      </h3>
+      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl">Choose Your Body</PanelHeading>
 
       {/* Body Size Slider - always visible */}
       <div className="space-y-2 px-2" style={{ opacity: selectedBody ? 1 : 0.5 }}>

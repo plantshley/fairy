@@ -41,7 +41,7 @@ export const MobileQuickActions = ({
       {actions.map((action) => (
         <motion.button
           key={action.id}
-          title={action.title ?? action.label}
+          title={(action.title ?? action.label).toLowerCase()}
           className="p-0.5 flex flex-col items-center justify-center"
           style={{
             opacity: action.disabled ? 0.3 : 1,

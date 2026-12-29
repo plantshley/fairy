@@ -3,10 +3,70 @@ import { useState, useEffect } from 'react';
 import { themes } from '../themes';
 import { getAssetPath } from '../utils/assetPath';
 import { trackEvent } from '../utils/analytics';
+import { HoverSparkles } from './HoverSparkles';
+import './pixel/pixelCanvas';
 
 // How long the "choose your theme" bubble stays up after the site loads. The
 // timer runs once per page load, so switching tabs does not bring it back.
 const BUBBLE_DURATION_MS = 8000;
+
+// Pet / feed / play button colors from the pixel home.
+const PIXEL_COLORS = ['#ff3aa0', '#5ce0f0', '#ffe85c'];
+
+const themeBackground = ({ id, colors }) => {
+  if (id === 'glitterGroovyRainbow') {
+    return 'linear-gradient(90deg, #ff3399, #ff9933, #ffdd00, #00d4ff, #5599ff, #aa66ff, #ff3399)';
+  }
+  if (id === 'pixelPegasusOasis') return `linear-gradient(135deg, ${PIXEL_COLORS.join(', ')})`;
+  return `linear-gradient(135deg, ${colors.bgGradientStart}, ${colors.bgGradientMid})`;
+};
+
+// One theme in the picker. Hovering it plays that theme's own sparkles: stars in
+// its colors, or the pixel shimmer.
+const ThemeButton = ({ theme, selected, onSelect }) => {
+  const [isHovering, setIsHovering] = useState(false);
+  const pixel = theme.layout === 'pixel';
+  return (
+    <div
+      className={`relative ${pixel ? 'sm:col-span-2' : ''}`}
+      onMouseEnter={() => setIsHovering(true)}
+      onMouseLeave={() => setIsHovering(false)}
+    >
+      {/* The background is its own layer, so the stars pass behind the name. */}
+      <div
+        className="absolute inset-0 rounded-2xl"
+        style={{
+          border: selected ? `3px solid ${theme.colors.accentPrimary}` : 'none',
+          background: themeBackground(theme),
+        }}
+      />
+      <HoverSparkles currentTheme={theme} isHovering={isHovering} className="-inset-4 z-10" />
+      <button
+        type="button"
+        aria-pressed={selected}
+        className="relative z-20 overflow-hidden w-full h-full px-4 py-1.5 rounded-2xl min-h-[4.25rem] sm:min-h-20 flex items-center justify-center"
+        onClick={onSelect}
+      >
+        {pixel && (
+          <pixel-canvas
+            class="pixel-deco absolute inset-0 pointer-events-none"
+            data-colors="#ffffff,#fff3a8,#ffd1ec,#d9fbff"
+            data-gap="6"
+            data-speed="35"
+          />
+        )}
+        <div className="relative flex flex-col items-center justify-center gap-1 text-center">
+          <div className="font-bonbon lowercase tracking-wider text-base sm:text-lg" style={{ color: theme.colors.textPrimary }}>
+            {theme.name}
+          </div>
+          <div className="text-sm sm:text-base">
+            {theme.emojis.join(' ')}
+          </div>
+        </div>
+      </button>
+    </div>
+  );
+};
 
 export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -121,7 +181,7 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
             setIsOpen(!isOpen);
             setShowBubble(false);
           }}
-          title="Change theme"
+          title="change theme"
         >
           <img
             src={getModalCreature()}
@@ -178,21 +238,11 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
                     whole layout, so it takes the full bottom row. */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-fr gap-3 sm:gap-4">
                   {Object.values(themes).map((theme) => (
-                    <button
+                    <ThemeButton
                       key={theme.id}
-                      type="button"
-                      aria-pressed={currentTheme.id === theme.id}
-                      className={`sheen-hover w-full px-4 py-1.5 rounded-2xl min-h-[4.25rem] sm:min-h-20 flex items-center justify-center ${theme.layout === 'pixel' ? 'sm:col-span-2' : ''}`}
-                      style={{
-                        border: currentTheme.id === theme.id ? `3px solid ${theme.colors.accentPrimary}` : 'none',
-                        background: theme.id === 'glitterGroovyRainbow'
-                          ? 'linear-gradient(90deg, #ff3399, #ff9933, #ffdd00, #00d4ff, #5599ff, #aa66ff, #ff3399)'
-                          : theme.id === 'pixelPegasusOasis'
-                          // Pet / feed / play button colors from the pixel home.
-                          ? 'linear-gradient(135deg, #ff3aa0, #5ce0f0, #ffe85c)'
-                          : `linear-gradient(135deg, ${theme.colors.bgGradientStart}, ${theme.colors.bgGradientMid})`,
-                      }}
-                      onClick={() => {
+                      theme={theme}
+                      selected={currentTheme.id === theme.id}
+                      onSelect={() => {
                         onThemeChange(theme);
                         setIsOpen(false);
                         trackEvent('theme_changed', {
@@ -200,22 +250,13 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
                           theme_name: theme.name,
                         });
                       }}
-                    >
-                      <div className="flex flex-col items-center justify-center gap-1 text-center">
-                        <div className="font-bonbon lowercase tracking-wider text-base sm:text-lg" style={{ color: theme.colors.textPrimary }}>
-                          {theme.name}
-                        </div>
-                        <div className="text-sm sm:text-base">
-                          {theme.emojis.join(' ')}
-                        </div>
-                      </div>
-                    </button>
+                    />
                   ))}
                 </div>
 
                 <button
                   type="button"
-                  className="sheen-hover mt-6 w-full py-2 px-4 rounded-full font-medium"
+                  className="text-glow mt-6 w-full py-2 px-4 rounded-full font-medium"
                   style={{
                     background: 'var(--accent-primary)',
                     color: 'white',

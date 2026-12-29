@@ -73,7 +73,7 @@ export function ShopProductCard({ product, index, currentTheme, onOpenLightbox, 
           href={product.kofiUrl || SHOP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="adopt-btn soft-hover rounded-full px-3 py-1 text-xs font-bonbon tracking-wider whitespace-nowrap"
+          className="adopt-btn text-glow rounded-full px-3 py-1 text-xs font-bonbon tracking-wider whitespace-nowrap"
         >
           + adopt
         </a>

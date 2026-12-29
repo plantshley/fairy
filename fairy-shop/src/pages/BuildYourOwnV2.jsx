@@ -21,6 +21,8 @@ import { BodyPartsTabContent } from '../components/mobile/BodyPartsTabContent';
 import { ColorsTabContent } from '../components/mobile/ColorsTabContent';
 import { EditTabContent } from '../components/mobile/EditTabContent';
 import { ExportOptions } from '../components/ExportOptions';
+import { GlowText } from '../components/GlowText';
+import { PanelHeading } from '../components/PanelHeading';
 import { ContestEntryModal } from '../components/ContestEntryModal';
 import { CONTEST_ENABLED } from '../contestConfig';
 import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
@@ -924,6 +926,34 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
   );
 };
 
+// A button drawn on the canvas. Hovering tints it with the theme's accent color,
+// like the nav tabs. A selected one is already that color, so it doesn't change.
+// The id stays on the Rect, where the Stage's click handler looks for it.
+const CanvasButton = ({ id, x = 0, y = 0, width, height, fill, cornerRadius, tint, onPress, textFill = 'white', ...text }) => {
+  const tintRef = useRef(null);
+  const hover = (on) => (e) => {
+    e.target.getStage().container().style.cursor = on ? 'pointer' : 'default';
+    tintRef.current?.to({ opacity: on ? 0.4 : 0, duration: 0.3 });
+  };
+  const shape = { width, height, cornerRadius };
+
+  return (
+    <Group x={x} y={y}>
+      <Rect
+        id={id}
+        {...shape}
+        fill={fill}
+        onClick={onPress}
+        onTap={onPress}
+        onMouseEnter={hover(true)}
+        onMouseLeave={hover(false)}
+      />
+      <Rect ref={tintRef} {...shape} fill={tint} opacity={0} listening={false} />
+      <Text width={width} height={height} fill={textFill} align="center" verticalAlign="middle" listening={false} {...text} />
+    </Group>
+  );
+};
+
 // Default recent-color swatches; restored only when the user hits "Clear All".
 const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89cff0'];
 
@@ -1153,7 +1183,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   const handleSaveDesign = () => {
     if (!persistDesign()) {
-      alert('Failed to save design. Please try again.');
+      alert('failed to save design. please try again.');
       return;
     }
 
@@ -1164,7 +1194,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       has_drawing: lines.length > 0,
     });
 
-    alert('Design saved! ✨');
+    alert('design saved! ✨');
   };
 
 
@@ -2185,7 +2215,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleClear = () => {
-    if (!window.confirm('Are you sure you want to clear everything? This will delete your current design and any saved progress.')) {
+    if (!window.confirm('are you sure you want to clear everything? this will delete your current design and any saved progress.')) {
       return;
     }
     setPlacedObjects([]);
@@ -2337,7 +2367,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       const deadline = Date.now() + 10000;
       while (!isEmpty && !artworkReady()) {
         if (Date.now() > deadline) {
-          alert('Your creature is still loading. Please try again in a moment.');
+          alert('your creature is still loading. please try again in a moment.');
           return null;
         }
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -2357,10 +2387,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         stage.position(position);
       }
       if (canvas) return { blob: await canvasToBlob(canvas, 'image/png'), canvas };
-      alert('Your canvas is empty. Add something to your creature first.');
+      alert('your canvas is empty. add something to your creature first.');
     } catch (e) {
       console.error('Failed to capture creature:', e);
-      alert('Your creature image could not be created. Please try again.');
+      alert('your creature image could not be created. please try again.');
     } finally {
       capturingRef.current = false;
       setCapturing(null);
@@ -2371,14 +2401,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // Opens the customs form with this creature attached.
   const handleRequestCreature = async () => {
     if (fromForm && isEmpty) {
-      if (window.confirm('Your canvas is empty, so there’s no design to save. Return to the form anyway?')) onTabChange('customs');
+      if (window.confirm('your canvas is empty, so there’s no design to save. return to the form anyway?')) onTabChange('customs');
       return;
     }
     const captured = await captureCreature('white', 'request');
     if (!captured) return;
     // Leaving this page clears the canvas, so save the design first.
     const saved = persistDesign();
-    if (!saved && !window.confirm('Your design could not be saved, so you won’t be able to edit it after leaving this page. Continue?')) return;
+    if (!saved && !window.confirm('your design could not be saved, so you won’t be able to edit it after leaving this page. continue?')) return;
     setPendingDesign({
       blob: captured.blob,
       bodyShape: bodyShapeForBuilderId(selectedBody?.id),
@@ -2408,7 +2438,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   return (
     <motion.div
-      className={`w-full min-h-dvh flex flex-col items-center ${pixel ? 'px-2 pt-4' : 'p-4'} sm:p-6 lg:p-8 pb-20 lg:pb-4 overflow-hidden relative z-10 ${pixel ? 'bgD pixel-build' : ''}`}
+      className={`lowercase-ui w-full min-h-dvh flex flex-col items-center ${pixel ? 'px-2 pt-4' : 'p-4'} sm:p-6 lg:p-8 pb-20 lg:pb-4 overflow-hidden relative z-10 ${pixel ? 'bgD pixel-build' : ''}`}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
@@ -2493,7 +2523,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               className="w-full flex items-center justify-between mb-3 hover:opacity-70 transition-opacity"
               onClick={() => setCollapsedSections({ ...collapsedSections, bodyType: !collapsedSections.bodyType })}
             >
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center flex-1" style={{ color: 'var(--text-primary)' }}>Body Type</h3>
+              <PanelHeading theme={currentTheme} n={0} className="text-xl flex-1">Body Type</PanelHeading>
               <span className={collapsedSections.bodyType ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.bodyType ? '▶' : '▼'}</span>
             </button>
             {!collapsedSections.bodyType && (
@@ -2554,7 +2584,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               className="w-full flex items-center justify-between mb-3 hover:opacity-70 transition-opacity"
               onClick={() => setCollapsedSections({ ...collapsedSections, facial: !collapsedSections.facial })}
             >
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center flex-1" style={{ color: 'var(--text-primary)' }}>Facial</h3>
+              <PanelHeading theme={currentTheme} n={1} className="text-xl flex-1">Facial</PanelHeading>
               <span className={collapsedSections.facial ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.facial ? '▶' : '▼'}</span>
             </button>
             {!collapsedSections.facial && (
@@ -2567,7 +2597,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
                     onClick={() => handleAddObject(part)}
-                    title={`Add ${part.name}`}
+                    title={`add ${part.name.toLowerCase()}`}
                   >
                     <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
                   </button>
@@ -2582,7 +2612,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               className="w-full flex items-center justify-between mb-3 hover:opacity-70 transition-opacity"
               onClick={() => setCollapsedSections({ ...collapsedSections, limbs: !collapsedSections.limbs })}
             >
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center flex-1" style={{ color: 'var(--text-primary)' }}>Limbs</h3>
+              <PanelHeading theme={currentTheme} n={2} className="text-xl flex-1">Limbs</PanelHeading>
               <span className={collapsedSections.limbs ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.limbs ? '▶' : '▼'}</span>
             </button>
             {!collapsedSections.limbs && (
@@ -2595,7 +2625,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
                     onClick={() => handleAddObject(part)}
-                    title={`Add ${part.name}`}
+                    title={`add ${part.name.toLowerCase()}`}
                   >
                     <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
                   </button>
@@ -2610,7 +2640,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               className="w-full flex items-center justify-between mb-3 hover:opacity-70 transition-opacity"
               onClick={() => setCollapsedSections({ ...collapsedSections, accessories: !collapsedSections.accessories })}
             >
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center flex-1" style={{ color: 'var(--text-primary)' }}>Accessories</h3>
+              <PanelHeading theme={currentTheme} n={3} className="text-xl flex-1">Accessories</PanelHeading>
               <span className={collapsedSections.accessories ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.accessories ? '▶' : '▼'}</span>
             </button>
             {!collapsedSections.accessories && (
@@ -2623,7 +2653,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
                     onClick={() => handleAddObject(part)}
-                    title={`Add ${part.name}`}
+                    title={`add ${part.name.toLowerCase()}`}
                   >
                     <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
                   </button>
@@ -2638,7 +2668,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               className="w-full flex items-center justify-between mb-3 hover:opacity-70 transition-opacity"
               onClick={() => setCollapsedSections({ ...collapsedSections, earsWingsTails: !collapsedSections.earsWingsTails })}
             >
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center flex-1" style={{ color: 'var(--text-primary)' }}>Other Body Parts</h3>
+              <PanelHeading theme={currentTheme} n={4} className="text-xl flex-1">Other Body Parts</PanelHeading>
               <span className={collapsedSections.earsWingsTails ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.earsWingsTails ? '▶' : '▼'}</span>
             </button>
             {!collapsedSections.earsWingsTails && (
@@ -2651,7 +2681,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
                     onClick={() => handleAddObject(part)}
-                    title={`Add ${part.name}`}
+                    title={`add ${part.name.toLowerCase()}`}
                   >
                     <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
                   </button>
@@ -2663,7 +2693,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           {/* Selected Object Controls - Desktop/Landscape */}
           {selectedId && (
             <div className="mb-6 hidden portrait:max-md:hidden md:block">
-              <h3 className="font-bonbon tracking-wider text-xl font-bold text-center mb-3" style={{ color: 'var(--text-primary)' }}>Selected Object</h3>
+              <PanelHeading centered theme={currentTheme} n={5} className="text-xl mb-3">Selected Object</PanelHeading>
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -2751,7 +2781,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
           {/* Colors - Desktop/Landscape */}
           <div className="mb-6 space-y-2 hidden portrait:max-md:hidden md:block">
-            <h3 className="font-bonbon tracking-wider text-xl font-bold text-center mb-3" style={{ color: 'var(--text-primary)' }}>Colors</h3>
+            <PanelHeading centered theme={currentTheme} n={6} className="text-xl mb-3">Colors</PanelHeading>
 
             {/* Recent Colors - above pickers */}
             {swatches.length > 0 && (
@@ -2764,7 +2794,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     <button
                       key={rc}
                       type="button"
-                      className="w-5 h-5 rounded-full border-2 soft-hover"
+                      className="w-5 h-5 rounded-full border-2 swatch-hover"
                       style={{
                         backgroundColor: rc,
                         borderColor: rc === '#ffffff' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.3)',
@@ -2814,7 +2844,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
           {/* Colors & Object - Mobile Portrait Only */}
           <div className="mb-6 space-y-2 portrait:max-md:block md:hidden">
-            <h3 className="font-bonbon tracking-wider text-xl font-bold text-center mb-3" style={{ color: 'var(--text-primary)' }}>Colors & Object</h3>
+            <PanelHeading centered theme={currentTheme} n={6} className="text-xl mb-3">Colors & Object</PanelHeading>
 
             {/* Body Color with Duplicate button */}
             <div className="flex items-center justify-between gap-2">
@@ -2904,7 +2934,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           {/* Actions */}
           <div className="space-y-2">
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
@@ -2912,11 +2942,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               onClick={() => setExportMenuOpen(open => !open)}
               aria-expanded={exportMenuOpen}
             >
-              💾 Export Image
+              <GlowText>💾 Export Image</GlowText>
             </button>
             {exportMenuOpen && !isMobileLayout && <ExportOptions onExport={handleExport} />}
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
@@ -2924,27 +2954,27 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               onClick={handleRequestCreature}
               aria-disabled={!!capturing}
             >
-              {capturing === 'request' ? '💐 Getting your creature ready…' : fromForm ? '💐 Save & return to form' : '💐 Request this creature'}
+              <GlowText>{capturing === 'request' ? '💐 Getting your creature ready…' : fromForm ? '💐 Save & return to form' : '💐 Request this creature'}</GlowText>
             </button>
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-secondary), var(--accent-primary))',
                 color: 'white',
               }}
               onClick={handleSaveDesign}
             >
-              ✨ Save & Continue
+              <GlowText>✨ Save & Continue</GlowText>
             </button>
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
               }}
               onClick={handleClear}
             >
-              🗑️ Clear All
+              <GlowText>🗑️ Clear All</GlowText>
             </button>
           </div>
         </motion.div>
@@ -3146,7 +3176,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 {/* Zoom Controls - positioned in upper right corner */}
                 <Group>
                   {/* Pan Mode Toggle Button */}
-                  <Rect
+                  <CanvasButton
                     id="canvas-button-pan"
                     x={stageSize.width - (stageSize.width < 400 ? 180 : stageSize.width < 600 ? 205 : 230)}
                     y={15}
@@ -3154,44 +3184,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     height={stageSize.width < 600 ? 28 : 35}
                     fill={panMode ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : (currentTheme?.colors?.accentSecondary || '#c5a3ff')}
                     cornerRadius={10}
-                    onClick={() => setPanMode(!panMode)}
-                    onTap={() => setPanMode(!panMode)}
-                    onMouseEnter={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'pointer';
-                      e.target.to({
-                        shadowColor: panMode ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : (currentTheme?.colors?.accentSecondary || '#c5a3ff'),
-                        shadowBlur: 20,
-                        shadowOpacity: 0.8,
-                        duration: 0.2
-                      });
-                    }}
-                    onMouseLeave={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'default';
-                      e.target.to({
-                        shadowBlur: 0,
-                        shadowOpacity: 0,
-                        duration: 0.2
-                      });
-                    }}
-                  />
-                  <Text
-                    x={stageSize.width - (stageSize.width < 400 ? 180 : stageSize.width < 600 ? 205 : 230)}
-                    y={15}
-                    width={stageSize.width < 600 ? 32 : 45}
-                    height={stageSize.width < 600 ? 28 : 35}
                     text="✋"
                     fontSize={stageSize.width < 600 ? 16 : 20}
                     fontFamily={currentFont}
-                    fill="white"
-                    align="center"
-                    verticalAlign="middle"
-                    listening={false}
+                    tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                    onPress={() => setPanMode(!panMode)}
                   />
 
                   {/* Zoom In Button */}
-                  <Rect
+                  <CanvasButton
                     id="canvas-button-zoom-in"
                     x={stageSize.width - (stageSize.width < 400 ? 140 : stageSize.width < 600 ? 155 : 175)}
                     y={15}
@@ -3199,45 +3200,16 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     height={stageSize.width < 600 ? 28 : 35}
                     fill={currentTheme?.colors?.accentSecondary || '#c5a3ff'}
                     cornerRadius={10}
-                    onClick={() => handleZoom('in')}
-                    onTap={() => handleZoom('in')}
-                    onMouseEnter={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'pointer';
-                      e.target.to({
-                        shadowColor: currentTheme?.colors?.accentSecondary || '#c5a3ff',
-                        shadowBlur: 20,
-                        shadowOpacity: 0.8,
-                        duration: 0.2
-                      });
-                    }}
-                    onMouseLeave={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'default';
-                      e.target.to({
-                        shadowBlur: 0,
-                        shadowOpacity: 0,
-                        duration: 0.2
-                      });
-                    }}
-                  />
-                  <Text
-                    x={stageSize.width - (stageSize.width < 400 ? 140 : stageSize.width < 600 ? 155 : 175)}
-                    y={15}
-                    width={stageSize.width < 600 ? 32 : 45}
-                    height={stageSize.width < 600 ? 28 : 35}
                     text="+"
                     fontSize={stageSize.width < 600 ? 18 : 22}
                     fontFamily={currentFont}
                     fontStyle="bold"
-                    fill="white"
-                    align="center"
-                    verticalAlign="middle"
-                    listening={false}
+                    tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                    onPress={() => handleZoom('in')}
                   />
 
                   {/* Zoom Out Button */}
-                  <Rect
+                  <CanvasButton
                     id="canvas-button-zoom-out"
                     x={stageSize.width - (stageSize.width < 400 ? 100 : stageSize.width < 600 ? 110 : 120)}
                     y={15}
@@ -3245,45 +3217,16 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     height={stageSize.width < 600 ? 28 : 35}
                     fill={currentTheme?.colors?.accentSecondary || '#c5a3ff'}
                     cornerRadius={10}
-                    onClick={() => handleZoom('out')}
-                    onTap={() => handleZoom('out')}
-                    onMouseEnter={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'pointer';
-                      e.target.to({
-                        shadowColor: currentTheme?.colors?.accentSecondary || '#c5a3ff',
-                        shadowBlur: 20,
-                        shadowOpacity: 0.8,
-                        duration: 0.2
-                      });
-                    }}
-                    onMouseLeave={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'default';
-                      e.target.to({
-                        shadowBlur: 0,
-                        shadowOpacity: 0,
-                        duration: 0.2
-                      });
-                    }}
-                  />
-                  <Text
-                    x={stageSize.width - (stageSize.width < 400 ? 100 : stageSize.width < 600 ? 110 : 120)}
-                    y={15}
-                    width={stageSize.width < 600 ? 32 : 45}
-                    height={stageSize.width < 600 ? 28 : 35}
                     text="-"
                     fontSize={stageSize.width < 600 ? 18 : 22}
                     fontFamily={currentFont}
                     fontStyle="bold"
-                    fill="white"
-                    align="center"
-                    verticalAlign="middle"
-                    listening={false}
+                    tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                    onPress={() => handleZoom('out')}
                   />
 
                   {/* Reset View Button */}
-                  <Rect
+                  <CanvasButton
                     id="canvas-button-reset"
                     x={stageSize.width - (stageSize.width < 400 ? 60 : stageSize.width < 600 ? 65 : 65)}
                     y={15}
@@ -3291,40 +3234,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     height={stageSize.width < 600 ? 28 : 35}
                     fill={currentTheme?.colors?.accentSecondary || '#c5a3ff'}
                     cornerRadius={10}
-                    onClick={handleResetView}
-                    onTap={handleResetView}
-                    onMouseEnter={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'pointer';
-                      e.target.to({
-                        shadowColor: currentTheme?.colors?.accentSecondary || '#c5a3ff',
-                        shadowBlur: 20,
-                        shadowOpacity: 0.8,
-                        duration: 0.2
-                      });
-                    }}
-                    onMouseLeave={(e) => {
-                      const container = e.target.getStage().container();
-                      container.style.cursor = 'default';
-                      e.target.to({
-                        shadowBlur: 0,
-                        shadowOpacity: 0,
-                        duration: 0.2
-                      });
-                    }}
-                  />
-                  <Text
-                    x={stageSize.width - (stageSize.width < 400 ? 60 : stageSize.width < 600 ? 65 : 65)}
-                    y={15}
-                    width={stageSize.width < 600 ? 32 : 45}
-                    height={stageSize.width < 600 ? 28 : 35}
                     text="⟲"
                     fontSize={stageSize.width < 600 ? 16 : 20}
                     fontFamily={currentFont}
-                    fill="white"
-                    align="center"
-                    verticalAlign="middle"
-                    listening={false}
+                    tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                    onPress={handleResetView}
                   />
                 </Group>
 
@@ -3386,7 +3300,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 <Group x={15} y={15} id="freedraw-group">
                   {/* Main toggle button */}
                   <Group>
-                    <Rect
+                    <CanvasButton
                       id="freedraw-toggle"
                       width={stageSize.width < 600 ? (pixel ? 132 : 110) : (pixel ? 148 : 125)}
                       height={stageSize.width < 600 ? 28 : 35}
@@ -3394,54 +3308,20 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                         ? currentTheme?.colors?.accentPrimary || '#ff9dda'
                         : currentTheme?.colors?.accentSecondary || '#c5a3ff'}
                       cornerRadius={10}
-                      onClick={() => {
-                        const newMode = !freeDrawMode;
-                        setFreeDrawMode(newMode);
-                        if (newMode) trackEvent('drawing_mode_enabled');
-                        // Always reset to the pen when toggling draw mode.
-                        setEraserMode(false);
-                        setFillMode(false);
-                      }}
-                      onTap={() => {
-                        const newMode = !freeDrawMode;
-                        setFreeDrawMode(newMode);
-                        if (newMode) trackEvent('drawing_mode_enabled');
-                        // Always reset to the pen when toggling draw mode.
-                        setEraserMode(false);
-                        setFillMode(false);
-                      }}
-                      onMouseEnter={(e) => {
-                        const container = e.target.getStage().container();
-                        container.style.cursor = 'pointer';
-                        e.target.to({
-                          shadowColor: freeDrawMode ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : (currentTheme?.colors?.accentSecondary || '#c5a3ff'),
-                          shadowBlur: 20,
-                          shadowOpacity: 0.8,
-                          duration: 0.2
-                        });
-                      }}
-                      onMouseLeave={(e) => {
-                        const container = e.target.getStage().container();
-                        container.style.cursor = 'default';
-                        e.target.to({
-                          shadowBlur: 0,
-                          shadowOpacity: 0,
-                          duration: 0.2
-                        });
-                      }}
-                    />
-                    <Text
-                      text={freeDrawMode ? '✏️ Drawing' : '✏️ Enable Draw'}
+                      text={freeDrawMode ? '✏️ drawing' : '✏️ enable draw'}
                       fontSize={stageSize.width < 600 ? 11 : 13}
                       fontFamily={currentFont}
                       fontStyle="500"
-                      fill="white"
-                      width={stageSize.width < 600 ? (pixel ? 132 : 110) : (pixel ? 148 : 125)}
-                      height={stageSize.width < 600 ? 28 : 35}
-                      align="center"
-                      verticalAlign="middle"
+                      tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
                       wrap="none"
-                      listening={false}
+                      onPress={() => {
+                        const newMode = !freeDrawMode;
+                        setFreeDrawMode(newMode);
+                        if (newMode) trackEvent('drawing_mode_enabled');
+                        // Always reset to the pen when toggling draw mode.
+                        setEraserMode(false);
+                        setFillMode(false);
+                      }}
                     />
                   </Group>
 
@@ -3452,7 +3332,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       <Group>
                         {/* Pen button */}
                         <Group>
-                          <Rect
+                          <CanvasButton
                             id="freedraw-pen"
                             width={stageSize.width < 600 ? 34 : 39}
                             height={stageSize.width < 600 ? 26 : 30}
@@ -3460,45 +3340,19 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
                               : '#e5e7eb'}
                             cornerRadius={8}
-                            onClick={() => { setEraserMode(false); setFillMode(false); }}
-                            onTap={() => { setEraserMode(false); setFillMode(false); }}
-                            onMouseEnter={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'pointer';
-                              e.target.to({
-                                shadowColor: (!eraserMode && !fillMode) ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : '#9ca3af',
-                                shadowBlur: 15,
-                                shadowOpacity: 0.6,
-                                duration: 0.2
-                              });
-                            }}
-                            onMouseLeave={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'default';
-                              e.target.to({
-                                shadowBlur: 0,
-                                shadowOpacity: 0,
-                                duration: 0.2
-                              });
-                            }}
-                          />
-                          <Text
-                            text="Pen"
+                            text="pen"
                             fontSize={stageSize.width < 600 ? 9 : 10}
                             fontFamily={currentFont}
                             fontStyle="500"
-                            fill={(!eraserMode && !fillMode) ? 'white' : '#6b7280'}
-                            width={stageSize.width < 600 ? 34 : 39}
-                            height={stageSize.width < 600 ? 26 : 30}
-                            align="center"
-                            verticalAlign="middle"
-                            listening={false}
+                            textFill={(!eraserMode && !fillMode) ? 'white' : '#6b7280'}
+                            tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                            onPress={() => { setEraserMode(false); setFillMode(false); }}
                           />
                         </Group>
 
                         {/* Fill button */}
                         <Group x={stageSize.width < 600 ? 38 : 43}>
-                          <Rect
+                          <CanvasButton
                             id="freedraw-fill"
                             width={stageSize.width < 600 ? 34 : 39}
                             height={stageSize.width < 600 ? 26 : 30}
@@ -3506,45 +3360,19 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
                               : '#e5e7eb'}
                             cornerRadius={8}
-                            onClick={() => { setFillMode(true); setEraserMode(false); }}
-                            onTap={() => { setFillMode(true); setEraserMode(false); }}
-                            onMouseEnter={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'pointer';
-                              e.target.to({
-                                shadowColor: fillMode ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : '#9ca3af',
-                                shadowBlur: 15,
-                                shadowOpacity: 0.6,
-                                duration: 0.2
-                              });
-                            }}
-                            onMouseLeave={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'default';
-                              e.target.to({
-                                shadowBlur: 0,
-                                shadowOpacity: 0,
-                                duration: 0.2
-                              });
-                            }}
-                          />
-                          <Text
-                            text="Fill"
+                            text="fill"
                             fontSize={stageSize.width < 600 ? 9 : 10}
                             fontFamily={currentFont}
                             fontStyle="500"
-                            fill={fillMode ? 'white' : '#6b7280'}
-                            width={stageSize.width < 600 ? 34 : 39}
-                            height={stageSize.width < 600 ? 26 : 30}
-                            align="center"
-                            verticalAlign="middle"
-                            listening={false}
+                            textFill={fillMode ? 'white' : '#6b7280'}
+                            tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                            onPress={() => { setFillMode(true); setEraserMode(false); }}
                           />
                         </Group>
 
                         {/* Eraser button */}
                         <Group x={stageSize.width < 600 ? 76 : 86}>
-                          <Rect
+                          <CanvasButton
                             id="freedraw-eraser"
                             width={stageSize.width < 600 ? 34 : 39}
                             height={stageSize.width < 600 ? 26 : 30}
@@ -3552,46 +3380,20 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
                               : '#e5e7eb'}
                             cornerRadius={8}
-                            onClick={() => { setEraserMode(true); setFillMode(false); }}
-                            onTap={() => { setEraserMode(true); setFillMode(false); }}
-                            onMouseEnter={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'pointer';
-                              e.target.to({
-                                shadowColor: eraserMode ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : '#9ca3af',
-                                shadowBlur: 15,
-                                shadowOpacity: 0.6,
-                                duration: 0.2
-                              });
-                            }}
-                            onMouseLeave={(e) => {
-                              const container = e.target.getStage().container();
-                              container.style.cursor = 'default';
-                              e.target.to({
-                                shadowBlur: 0,
-                                shadowOpacity: 0,
-                                duration: 0.2
-                              });
-                            }}
-                          />
-                          <Text
-                            text="Erase"
+                            text="erase"
                             fontSize={stageSize.width < 600 ? 9 : 10}
                             fontFamily={currentFont}
                             fontStyle="500"
-                            fill={eraserMode ? 'white' : '#6b7280'}
-                            width={stageSize.width < 600 ? 34 : 39}
-                            height={stageSize.width < 600 ? 26 : 30}
-                            align="center"
-                            verticalAlign="middle"
-                            listening={false}
+                            textFill={eraserMode ? 'white' : '#6b7280'}
+                            tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                            onPress={() => { setEraserMode(true); setFillMode(false); }}
                           />
                         </Group>
                       </Group>
 
                       {/* Stay inside lines toggle (pen and eraser) */}
                       <Group y={stageSize.width < 600 ? 30 : 34}>
-                        <Rect
+                        <CanvasButton
                           id="freedraw-inside"
                           width={stageSize.width < 600 ? 110 : 125}
                           height={stageSize.width < 600 ? 24 : 26}
@@ -3599,47 +3401,21 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                             ? currentTheme?.colors?.accentPrimary || '#ff9dda'
                             : '#e5e7eb'}
                           cornerRadius={8}
-                          onClick={() => setStayInside(v => !v)}
-                          onTap={() => setStayInside(v => !v)}
-                          onMouseEnter={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'pointer';
-                            e.target.to({
-                              shadowColor: stayInside ? (currentTheme?.colors?.accentPrimary || '#ff9dda') : '#9ca3af',
-                              shadowBlur: 15,
-                              shadowOpacity: 0.6,
-                              duration: 0.2
-                            });
-                          }}
-                          onMouseLeave={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'default';
-                            e.target.to({
-                              shadowBlur: 0,
-                              shadowOpacity: 0,
-                              duration: 0.2
-                            });
-                          }}
-                        />
-                        <Text
-                          text={stayInside ? '✓ Stay inside lines' : 'Stay inside lines'}
+                          text={stayInside ? '✓ stay inside lines' : 'stay inside lines'}
                           fontSize={stageSize.width < 600 ? 9 : 10}
                           fontFamily={currentFont}
                           fontStyle="500"
-                          fill={stayInside ? 'white' : '#6b7280'}
-                          width={stageSize.width < 600 ? 110 : 125}
-                          height={stageSize.width < 600 ? 24 : 26}
-                          align="center"
-                          verticalAlign="middle"
+                          textFill={stayInside ? 'white' : '#6b7280'}
+                          tint={currentTheme?.colors?.accentPrimary || '#ff9dda'}
                           wrap="none"
-                          listening={false}
+                          onPress={() => setStayInside(v => !v)}
                         />
                       </Group>
 
                       {/* Brush size label and preview */}
                       <Group y={stageSize.width < 600 ? 62 : 68}>
                         <Text
-                          text={`${eraserMode ? 'Eraser' : 'Brush'} Size: ${brushSize}px`}
+                          text={`${eraserMode ? 'eraser' : 'brush'} size: ${brushSize}px`}
                           fontSize={stageSize.width < 600 ? 9 : 10}
                           fontFamily={currentFont}
                           fontStyle="500"

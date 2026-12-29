@@ -1,7 +1,8 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
+import { PanelHeading } from '../PanelHeading';
 
-const CollapsibleSection = ({ title, parts, isCollapsed, onToggle, onAddObject, isDarkTheme }) => {
+const CollapsibleSection = ({ title, parts, isCollapsed, onToggle, onAddObject, isDarkTheme, theme, n }) => {
   return (
     <div className="mb-4">
       <button
@@ -11,12 +12,7 @@ const CollapsibleSection = ({ title, parts, isCollapsed, onToggle, onAddObject, 
         }}
         onClick={onToggle}
       >
-        <span
-          className="font-bonbon tracking-wider text-base sm:text-lg md:text-xl font-bold"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          {title}
-        </span>
+        <PanelHeading as="span" theme={theme} n={n} className="text-base sm:text-lg md:text-xl">{title}</PanelHeading>
         <span
           className="text-sm transition-transform"
           style={{
@@ -47,7 +43,7 @@ const CollapsibleSection = ({ title, parts, isCollapsed, onToggle, onAddObject, 
                   }}
                   onClick={() => onAddObject(part)}
                   whileTap={{ scale: 0.9 }}
-                  title={`Add ${part.name}`}
+                  title={`add ${part.name.toLowerCase()}`}
                 >
                   <img
                     src={part.previewPath}
@@ -88,12 +84,7 @@ export const BodyPartsTabContent = ({ parts, onAddObject, theme }) => {
 
   return (
     <div className="pb-4">
-      <h3
-        className="font-bonbon tracking-wider text-lg sm:text-xl md:text-2xl font-bold text-center mb-3"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        Body Parts
-      </h3>
+      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">Body Parts</PanelHeading>
 
       <CollapsibleSection
         title="Limbs"
@@ -102,6 +93,8 @@ export const BodyPartsTabContent = ({ parts, onAddObject, theme }) => {
         onToggle={() => toggleSection('limbs')}
         onAddObject={onAddObject}
         isDarkTheme={isDarkTheme}
+        theme={theme}
+        n={1}
       />
 
       <CollapsibleSection
@@ -111,6 +104,8 @@ export const BodyPartsTabContent = ({ parts, onAddObject, theme }) => {
         onToggle={() => toggleSection('accessories')}
         onAddObject={onAddObject}
         isDarkTheme={isDarkTheme}
+        theme={theme}
+        n={2}
       />
 
       <CollapsibleSection
@@ -120,6 +115,8 @@ export const BodyPartsTabContent = ({ parts, onAddObject, theme }) => {
         onToggle={() => toggleSection('earsWingsTails')}
         onAddObject={onAddObject}
         isDarkTheme={isDarkTheme}
+        theme={theme}
+        n={3}
       />
     </div>
   );

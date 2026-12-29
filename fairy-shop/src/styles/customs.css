@@ -142,9 +142,11 @@
   place-items: center;
   border: 2px solid rgba(90, 40, 100, 0.35);
   border-radius: 999px;
-  transition: box-shadow 350ms var(--ease-soft);
+  transition: transform 500ms var(--ease-soft);
 }
-.cform .cform-swatch:hover:not(:disabled) { box-shadow: var(--hover-glow); }
+@media (hover: hover) {
+  .cform .cform-swatch:hover:not(:disabled) { transform: scale(1.1); }
+}
 .cform .cform-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cform-popup), 0 0 0 4px var(--text-primary); }
 .cform-swatch span { color: #ffffff; line-height: 1; text-shadow: 0 0 2px #000000, 0 0 3px #000000; }
 .cform-swatch-custom { display: flex; align-items: center; gap: 0.6rem; }
@@ -226,12 +228,22 @@
   background: linear-gradient(var(--cform-tint), var(--cform-tint)), var(--rainbow-gradient, var(--cform-gradient));
   background-origin: border-box;
   color: var(--cform-button-text);
-  transition: box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
+  transition: text-shadow 350ms var(--ease-soft), box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
 }
 .cform .cform-submit { padding: 0.85rem 1.5rem; font-size: 1.1rem; }
+.cform .cform-sparkle .cform-submit { font-family: var(--font-decorative); font-size: 1.35rem; letter-spacing: 0.05em; }
+/* The decoration after the text is a mirror image of the one before it. */
+.cform .cform-sparkle .cform-submit { padding-inline: 0.5rem; white-space: nowrap; }
+.cform .cform-submit .cform-deco { display: inline-block; margin-inline: 0.6em; font-size: 0.8em; letter-spacing: 0; color: inherit; }
+.cform .cform-submit .cform-deco:last-child { transform: scaleX(-1); }
+@media (max-width: 400px) {
+  .cform .cform-submit .cform-deco { margin-inline: 0.4em; font-size: 0.65em; }
+}
 .cform .cform-submit:hover:not(:disabled),
-.cform .cform-button:hover:not(:disabled) { box-shadow: var(--hover-glow); filter: brightness(1.04); }
-.cform .cform-quiet { background: var(--cform-surface); color: var(--text-primary); border-color: var(--accent-secondary); font-size: 0.9rem; }
+.cform .cform-button:hover:not(:disabled) { text-shadow: var(--text-glow); }
+.cform .cform-sparkle button:hover:not(:disabled) { text-shadow: none; } /* The stars are enough. */
+.cform .cform-quiet:hover:not(:disabled) { text-shadow: none; box-shadow: var(--hover-tint); }
+.cform .cform-quiet { background: var(--cform-surface); color: var(--text-primary); border-color: var(--accent-secondary); box-shadow: var(--no-tint); font-size: 0.9rem; }
 .cform-actions { display: flex; gap: 0.75rem; }
 .cform .cform-actions .cform-button { padding-inline: 0.5rem; }
 .cform-shimmer { position: absolute; inset: 0; pointer-events: none; }
@@ -265,6 +277,14 @@
 .theme-pixel .cform-upload span { font-family: var(--font-pixel); font-size: 0.85rem; border-radius: 0; }
 .theme-pixel .cform .cform-submit,
 .theme-pixel .cform .cform-button { border: 2px solid var(--d-plum); box-shadow: 3px 3px 0 0 var(--d-plum); }
+/* Capitals-only Silkscreen isn't used for this one. */
+.theme-pixel .cform .cform-sparkle .cform-submit { font-family: var(--font-rainy); font-size: 1.6rem; }
+/* The readable font runs much wider. */
+.accessible-fonts .cform .cform-sparkle .cform-submit { font-size: 1rem; letter-spacing: 0; }
+/* Pressed in a little on hover, like .pxbtn. */
+.theme-pixel .cform .cform-quiet { transition: transform 0.08s, box-shadow 0.08s; }
+.theme-pixel .cform .cform-quiet:hover:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 0 var(--d-plum); }
+.theme-pixel .cform .cform-quiet:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 0 var(--d-plum); }
 .theme-pixel .cform-deco { font-family: var(--font-body); color: var(--d-pink-3); }
 .theme-pixel .cform .cform-options,
 .theme-pixel .cform-creature.is-card,

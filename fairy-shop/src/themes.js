@@ -190,9 +190,11 @@ export const applyTheme = (theme) => {
     // Create a full rainbow gradient with specified colors
     const rainbowGradient = 'linear-gradient(135deg, #ff3399, #ff9933, #ffdd00, #00d4ff, #5599ff, #aa66ff, #ff3399)';
     root.style.setProperty('--rainbow-gradient', rainbowGradient);
+    root.style.setProperty('--gradient-time', '60s'); // More colors go by, so it needs longer.
   } else {
     // Clear rainbow gradient for non-rainbow themes
     root.style.removeProperty('--rainbow-gradient');
+    root.style.removeProperty('--gradient-time');
   }
 
   // Per-theme mouse cursor. The URL is resolved through getAssetPath so it picks

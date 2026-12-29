@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { PanelHeading } from '../PanelHeading';
 
 export const EditTabContent = ({
   selectedId,
@@ -53,12 +54,7 @@ export const EditTabContent = ({
 
   return (
     <div className="pb-4">
-      <h3
-        className="font-bonbon tracking-wider text-lg sm:text-xl md:text-2xl font-bold text-center mb-3"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        Edit Object
-      </h3>
+      <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">Edit Object</PanelHeading>
 
       {/* Action buttons in 2-column grid */}
       <div className="grid grid-cols-2 gap-1.5 mb-1.5">

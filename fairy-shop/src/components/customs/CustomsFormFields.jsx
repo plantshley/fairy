@@ -325,7 +325,9 @@ export const CustomsFormFields = ({ form, currentTheme, onEditCreature }) => {
         </fieldset>
 
         <SparkleButton type="submit" className="cform-submit" currentTheme={currentTheme} disabled={sending || form.picturesBusy}>
+          <Deco />
           {sending ? 'sending…' : status === 'failed' ? 'try again' : 'send request'}
+          <Deco />
         </SparkleButton>
         <div className="cform-actions">
           <button type="button" className="cform-button cform-quiet" onClick={form.saveForLater} disabled={sending || form.restoring}>save for later</button>
