@@ -9,10 +9,13 @@ import { getAssetPath } from './assetPath';
 // dropping a "<slug>-2.png" (or .jpg) into the folder "just works" with no code
 // change.
 //
+// `onFirst(path)` runs as soon as variant 1 loads, so the caller can show it
+// without waiting for the rest.
+//
 // Returns a Promise with an `.abort()` method: calling it stops the chain from
 // probing further variants (the caller should abort in its effect cleanup so an
 // unmounted/replaced component doesn't keep firing image loads).
-export function probeVariants(buildCandidates) {
+export function probeVariants(buildCandidates, onFirst) {
   let aborted = false;
   const promise = new Promise((resolve) => {
     const found = [];
@@ -43,6 +46,7 @@ export function probeVariants(buildCandidates) {
         return;
       }
       found.push(hit);
+      if (n === 1) onFirst?.(hit);
       tryN(n + 1);
     };
 

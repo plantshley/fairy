@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
-import { Sparkle } from '../components/Sparkle';
+import { PageHeader } from '../components/PageHeader';
 import { CustomsFormFields, CustomsThanks } from '../components/customs/CustomsFormFields';
 import { useCustomsForm } from '../hooks/useCustomsForm';
+import { pageExit } from '../utils/pageTransition';
 
 // Opened from the Customs Form card on the Links page; it has no nav tab.
 export const Customs = ({ currentTheme, onTabChange }) => {
@@ -9,22 +10,10 @@ export const Customs = ({ currentTheme, onTabChange }) => {
 
   return (
     <motion.div
-      className="w-full h-full flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-24 lg:pb-12"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
+      className="page-enter w-full min-h-dvh flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-24 lg:pb-12"
+      {...pageExit}
     >
-      <h1
-        className="font-kalnia text-2xl sm:text-3xl md:text-4xl mb-4 gradient-text text-center relative z-10"
-        style={{ overflow: 'visible' }}
-      >
-        <Sparkle count={15} />
-        ⋆｡‧˚ʚ♡ɞ˚‧｡⋆ customs ⋆｡‧˚ʚ♡ɞ˚‧｡⋆
-      </h1>
-      <p className="text-center mb-6 text-sm sm:text-base md:text-lg font-bonbon tracking-wider px-4" style={{ color: 'var(--text-primary)' }}>
-        ♡ describe your design vision here! ♡
-      </p>
+      <PageHeader title="⋆｡‧˚ʚ♡ɞ˚‧｡⋆ customs ⋆｡‧˚ʚ♡ɞ˚‧｡⋆" subtitle="♡ describe your design vision here! ♡" />
 
       <div
         className="backdrop-blur-md w-full max-w-2xl rounded-3xl p-5 sm:p-8 shadow-xl"

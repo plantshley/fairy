@@ -8,7 +8,7 @@ import { trackEvent } from '../utils/analytics';
 // timer runs once per page load, so switching tabs does not bring it back.
 const BUBBLE_DURATION_MS = 8000;
 
-export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMotion = false }) => {
+export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [showBubble, setShowBubble] = useState(true);
 
@@ -114,35 +114,26 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
         )}
         </AnimatePresence>
 
-        <motion.button
-          className="cursor-pointer bg-transparent border-none p-0"
+        <button
+          type="button"
+          className="soft-grow cursor-pointer bg-transparent border-none p-0"
           onClick={() => {
             setIsOpen(!isOpen);
             setShowBubble(false);
           }}
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.95 }}
           title="Change theme"
         >
-          <motion.img
+          <img
             src={getModalCreature()}
             alt="Change theme"
-            className={`object-contain ${
+            className={`floaty object-contain ${
               onBuild
                 ? 'w-16 h-16 sm:w-20 sm:h-20'
                 : 'w-16 h-16 sm:w-24 sm:h-24 lg:w-32 lg:h-32'
             }`}
-            animate={reduceMotion ? undefined : {
-              y: [0, -8, 0],
-              rotate: [0, 5, -5, 0],
-            }}
-            transition={reduceMotion ? undefined : {
-              duration: 3,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
+            style={{ '--float-y': '-8px', '--float-r': '3deg' }}
           />
-        </motion.button>
+        </button>
       </div>
       )}
 
@@ -160,13 +151,13 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
             >
               {/* Modal */}
               <motion.div
-                className="backdrop-blur-md rounded-3xl p-6 shadow-2xl"
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
+                className="theme-picker backdrop-blur-md rounded-3xl p-6 shadow-2xl"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 14 }}
                 style={{
                   maxWidth: '90vw',
-                  width: '500px',
+                  width: '620px',
                   maxHeight: '90vh',
                   overflowY: 'auto',
                   backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.9)' : 'rgba(255, 255, 255, 0.9)',
@@ -175,18 +166,22 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
               >
               <div className="relative">
                 <h2 className="font-kalnia text-2xl sm:text-3xl lg:text-4xl mb-2 gradient-text text-center">
-                  ✧ Choose Your Magic ✧
+                  ✧ choose your magic ✧
                 </h2>
 
                 <p className="text-center text-xs sm:text-sm mb-4 sm:mb-6" style={{ color: 'var(--text-secondary)' }}>
-                  ⋆˚₊‧꒰ა ♡ Select a theme ♡ ໒꒱ ‧₊˚⋆
+                  ⋆˚₊‧꒰ა ♡ select a theme ♡ ໒꒱ ‧₊˚⋆
                 </p>
 
-                <div className="space-y-4">
+                {/* Two columns on larger screens, so every theme fits without
+                    scrolling. The pixel theme is the odd one out and swaps the
+                    whole layout, so it takes the full bottom row. */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 auto-rows-fr gap-3 sm:gap-4">
                   {Object.values(themes).map((theme) => (
-                    <motion.button
+                    <button
                       key={theme.id}
-                      className="w-full p-4 rounded-2xl transition-all overflow-hidden relative h-20 flex items-center justify-center"
+                      type="button"
+                      className={`soft-hover w-full px-4 py-1.5 rounded-2xl overflow-hidden relative min-h-[4.25rem] sm:min-h-20 flex items-center justify-center ${theme.layout === 'pixel' ? 'sm:col-span-2' : ''}`}
                       style={{
                         border: currentTheme.id === theme.id ? `3px solid ${theme.colors.accentPrimary}` : 'none',
                         background: theme.id === 'glitterGroovyRainbow'
@@ -204,11 +199,9 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
                           theme_name: theme.name,
                         });
                       }}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
                     >
                       <div className="flex flex-col items-center justify-center gap-1 text-center">
-                        <div className="font-bonbon tracking-wider text-base sm:text-lg lg:text-xl" style={{ color: theme.colors.textPrimary }}>
+                        <div className="font-bonbon lowercase tracking-wider text-base sm:text-lg" style={{ color: theme.colors.textPrimary }}>
                           {theme.name}
                         </div>
                         <div className="text-sm sm:text-base">
@@ -216,24 +209,23 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab, reduceMo
                         </div>
                       </div>
                       {currentTheme.id === theme.id && (
-                        <span className="absolute right-3 text-xl">💖</span>
+                        <span className="absolute top-1.5 right-2 text-base">💖</span>
                       )}
-                    </motion.button>
+                    </button>
                   ))}
                 </div>
 
-                <motion.button
-                  className="mt-6 w-full py-2 px-4 rounded-full font-medium"
+                <button
+                  type="button"
+                  className="soft-hover mt-6 w-full py-2 px-4 rounded-full font-medium"
                   style={{
                     background: 'var(--accent-primary)',
                     color: 'white',
                   }}
                   onClick={() => setIsOpen(false)}
-                  whileHover={{ opacity: 0.8 }}
-                  whileTap={{ scale: 0.95 }}
                 >
-                  Close ⋆˚✿˖°
-                </motion.button>
+                  close ⋆˚✿˖°
+                </button>
               </div>
               </motion.div>
             </motion.div>

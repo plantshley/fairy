@@ -27,7 +27,7 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
         aria-expanded={isOpen}
         title="Navigation"
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed z-50 top-[calc(0.75rem+env(safe-area-inset-top))] right-3 w-7 h-7 flex items-center justify-center opacity-90 hover:scale-110 transition-transform focus:outline-none focus:ring-2 focus:ring-offset-1"
+        className="fixed z-50 top-[calc(0.75rem+env(safe-area-inset-top))] right-3 w-7 h-7 flex items-center justify-center opacity-90 soft-hover-icon focus:outline-none focus:ring-2 focus:ring-offset-1"
         style={{ background: 'transparent' }}
       >
         <img

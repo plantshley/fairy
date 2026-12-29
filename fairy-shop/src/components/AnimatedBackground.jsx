@@ -1,79 +1,29 @@
-import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
-const Sparkle = ({ delay = 0, x, y, reduceMotion = false }) => {
-  return (
-    <motion.div
-      className="absolute w-2 h-2 rounded-full"
-      style={{
-        left: `${x}%`,
-        top: `${y}%`,
-        background: 'var(--sparkle-color)',
-        boxShadow: '0 0 10px var(--sparkle-color)',
-      }}
-      animate={reduceMotion ? undefined : {
-        opacity: [0, 1, 0],
-        scale: [0.5, 1.2, 0.5],
-      }}
-      transition={reduceMotion ? undefined : {
-        duration: 2,
-        repeat: Infinity,
-        delay,
-        ease: 'easeInOut',
-      }}
-    />
-  );
-};
+// Animations live in index.css so they run off the main thread. Negative delays
+// start each one partway through instead of all together.
+const at = (x, y, delay) => ({ left: `${x}%`, top: `${y}%`, animationDelay: `-${delay}s` });
 
-const Cloud = ({ delay = 0, x, y, emoji, reduceMotion = false }) => {
-  return (
-    <motion.div
-      className="absolute text-2xl opacity-30"
-      style={{
-        left: `${x}%`,
-        top: `${y}%`,
-      }}
-      animate={reduceMotion ? undefined : {
-        y: [0, -20, 0],
-      }}
-      transition={reduceMotion ? undefined : {
-        duration: 4,
-        repeat: Infinity,
-        delay,
-        ease: 'easeInOut',
-      }}
-    >
-      {emoji}
-    </motion.div>
-  );
-};
+const Sparkle = ({ delay = 0, x, y }) => (
+  <div
+    className="absolute w-2 h-2 rounded-full bg-twinkle"
+    style={{
+      ...at(x, y, delay),
+      background: 'var(--sparkle-color)',
+      boxShadow: '0 0 10px var(--sparkle-color)',
+    }}
+  />
+);
 
-const Heart = ({ delay = 0, x, y, emoji, reduceMotion = false }) => {
-  return (
-    <motion.div
-      className="absolute text-2xl"
-      style={{
-        left: `${x}%`,
-        top: `${y}%`,
-        opacity: 0.4,
-      }}
-      animate={reduceMotion ? undefined : {
-        y: [0, -20, 0],
-        opacity: [0.4, 0.7, 0.4],
-      }}
-      transition={reduceMotion ? undefined : {
-        duration: 3,
-        repeat: Infinity,
-        delay,
-        ease: 'easeInOut',
-      }}
-    >
-      {emoji}
-    </motion.div>
-  );
-};
+const Cloud = ({ delay = 0, x, y, emoji }) => (
+  <div className="absolute text-2xl bg-cloud" style={at(x, y, delay)}>{emoji}</div>
+);
 
-export const AnimatedBackground = ({ themeEmojis = ['💖', '🌸', '✨', '☁️', '🦋', '💗'], reduceMotion = false }) => {
+const Heart = ({ delay = 0, x, y, emoji }) => (
+  <div className="absolute text-2xl bg-heart" style={at(x, y, delay)}>{emoji}</div>
+);
+
+export const AnimatedBackground = ({ themeEmojis = ['💖', '🌸', '✨', '☁️', '🦋', '💗'] }) => {
   const [sparkles, setSparkles] = useState([]);
   const [clouds, setClouds] = useState([]);
   const [hearts, setHearts] = useState([]);
@@ -84,7 +34,7 @@ export const AnimatedBackground = ({ themeEmojis = ['💖', '🌸', '✨', '☁�
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
-      delay: Math.random() * 2,
+      delay: Math.random() * 4,
     }));
     setSparkles(newSparkles);
 
@@ -93,7 +43,7 @@ export const AnimatedBackground = ({ themeEmojis = ['💖', '🌸', '✨', '☁�
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 80,
-      delay: Math.random() * 3,
+      delay: Math.random() * 9,
       emoji: themeEmojis[i % themeEmojis.length],
     }));
     setClouds(newClouds);
@@ -103,22 +53,23 @@ export const AnimatedBackground = ({ themeEmojis = ['💖', '🌸', '✨', '☁�
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
-      delay: Math.random() * 2,
+      delay: Math.random() * 7,
       emoji: themeEmojis[(i + 3) % themeEmojis.length],
     }));
     setHearts(newHearts);
   }, [themeEmojis]);
 
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden animated-gradient-bg">
+    <div className="fixed inset-0 -z-10 overflow-hidden">
+      <div className="animated-gradient-bg" />
       {sparkles.map((sparkle) => (
-        <Sparkle key={sparkle.id} x={sparkle.x} y={sparkle.y} delay={sparkle.delay} reduceMotion={reduceMotion} />
+        <Sparkle key={sparkle.id} x={sparkle.x} y={sparkle.y} delay={sparkle.delay} />
       ))}
       {clouds.map((cloud) => (
-        <Cloud key={cloud.id} x={cloud.x} y={cloud.y} delay={cloud.delay} emoji={cloud.emoji} reduceMotion={reduceMotion} />
+        <Cloud key={cloud.id} x={cloud.x} y={cloud.y} delay={cloud.delay} emoji={cloud.emoji} />
       ))}
       {hearts.map((heart) => (
-        <Heart key={heart.id} x={heart.x} y={heart.y} delay={heart.delay} emoji={heart.emoji} reduceMotion={reduceMotion} />
+        <Heart key={heart.id} x={heart.x} y={heart.y} delay={heart.delay} emoji={heart.emoji} />
       ))}
     </div>
   );

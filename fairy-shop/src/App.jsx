@@ -14,9 +14,10 @@ import { PixelHome } from './pages/pixel/PixelHome';
 import { themes, applyTheme } from './themes';
 import { trackPageView, trackTiming } from './utils/analytics';
 import { useAccessibilitySettings } from './hooks/useAccessibilitySettings';
+import { EASE_SOFT } from './utils/pageTransition';
 
 // Landing pages load eagerly; the rest are split into their own chunks so a
-// home-page visit doesn't download Konva, tsparticles, or the color picker.
+// home-page visit doesn't download Konva or the color picker.
 // Pages are named exports, so each import is mapped onto `default` for lazy().
 const Shop = lazy(() => import('./pages/Shop').then((m) => ({ default: m.Shop })));
 const Links = lazy(() => import('./pages/Links').then((m) => ({ default: m.Links })));
@@ -124,9 +125,10 @@ function App() {
   };
 
   return (
-    <MotionConfig reducedMotion={a11y.reduceMotion ? 'always' : 'never'}>
+    // The default transition replaces framer-motion's bouncy spring.
+    <MotionConfig reducedMotion={a11y.reduceMotion ? 'always' : 'never'} transition={{ duration: 0.4, ease: EASE_SOFT }}>
     <div className="min-h-dvh overflow-hidden">
-      {!pixel && <AnimatedBackground themeEmojis={currentTheme.emojis} reduceMotion={a11y.reduceMotion} />}
+      {!pixel && <AnimatedBackground themeEmojis={currentTheme.emojis} />}
       {activeTab !== 'build' && !a11y.reduceMotion && <CursorSparkles currentTheme={currentTheme} />}
 
       {/* Animated theme cursor. Suppressed on the build page (Konva sets its own
@@ -147,7 +149,7 @@ function App() {
           <Suspense key={location.pathname} fallback={null}>
           <Routes location={location}>
             <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={setCurrentTheme} /> : <Home currentTheme={currentTheme} />} />
-            <Route path="/shop" element={pixel ? <PixelShop {...pixelPageProps} /> : <Shop currentTheme={currentTheme} reduceMotion={a11y.reduceMotion} />} />
+            <Route path="/shop" element={pixel ? <PixelShop {...pixelPageProps} /> : <Shop currentTheme={currentTheme} />} />
             <Route path="/links" element={pixel ? <PixelLinks {...pixelPageProps} /> : <Links currentTheme={currentTheme} />} />
             <Route path="/customs" element={pixel ? <PixelCustoms {...pixelPageProps} /> : <Customs currentTheme={currentTheme} onTabChange={setActiveTab} />} />
             <Route path="/gallery" element={pixel ? <PixelGallery {...pixelPageProps} /> : <Gallery currentTheme={currentTheme} />} />
@@ -161,7 +163,6 @@ function App() {
         currentTheme={currentTheme}
         onThemeChange={setCurrentTheme}
         activeTab={activeTab}
-        reduceMotion={a11y.reduceMotion}
       />
 
       {/* Mobile navigation menu - only show on build. Under the pixel theme the

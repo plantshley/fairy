@@ -142,9 +142,9 @@
   place-items: center;
   border: 2px solid rgba(90, 40, 100, 0.35);
   border-radius: 999px;
-  transition: transform 0.15s ease-out;
+  transition: box-shadow 350ms var(--ease-soft);
 }
-.cform .cform-swatch:hover:not(:disabled) { transform: scale(1.15); }
+.cform .cform-swatch:hover:not(:disabled) { box-shadow: var(--hover-glow); }
 .cform .cform-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cform-popup), 0 0 0 4px var(--text-primary); }
 .cform-swatch span { color: #ffffff; line-height: 1; text-shadow: 0 0 2px #000000, 0 0 3px #000000; }
 .cform-swatch-custom { display: flex; align-items: center; gap: 0.6rem; }
@@ -226,11 +226,11 @@
   background: linear-gradient(var(--cform-tint), var(--cform-tint)), var(--rainbow-gradient, var(--cform-gradient));
   background-origin: border-box;
   color: var(--cform-button-text);
-  transition: transform 0.2s ease-out;
+  transition: box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
 }
 .cform .cform-submit { padding: 0.85rem 1.5rem; font-size: 1.1rem; }
 .cform .cform-submit:hover:not(:disabled),
-.cform .cform-button:hover:not(:disabled) { transform: scale(1.03); }
+.cform .cform-button:hover:not(:disabled) { box-shadow: var(--hover-glow); filter: brightness(1.04); }
 .cform .cform-quiet { background: var(--cform-surface); color: var(--text-primary); border-color: var(--accent-secondary); font-size: 0.9rem; }
 .cform-actions { display: flex; gap: 0.75rem; }
 .cform .cform-actions .cform-button { padding-inline: 0.5rem; }

@@ -1,26 +1,45 @@
 import { motion } from 'framer-motion';
-import { Sparkle } from '../components/Sparkle';
-import { useState, useEffect, useMemo } from 'react';
-import { Particles, initParticlesEngine } from '@tsparticles/react';
-import { loadFull } from 'tsparticles';
+import { useState, useEffect } from 'react';
+import { PageHeader } from '../components/PageHeader';
+import { TextReveal } from '../components/TextReveal';
+import { HoverSparkles } from '../components/HoverSparkles';
+import { CrossfadeImages } from '../components/CrossfadeImages';
+import { GalleryLightbox } from '../components/GalleryLightbox';
+import { useImageCycle } from '../hooks/useProductImages';
 import galleryManifest from '../galleryManifest.json';
 import { getAssetPath } from '../utils/assetPath';
+import { getGalleryPieces, getGalleryImages } from '../utils/galleryPieces';
+import { pageExit } from '../utils/pageTransition';
 import { staggerDelay } from '../utils/staggerDelay';
 import { trackEvent } from '../utils/analytics';
-import { GalleryLightbox } from '../components/GalleryLightbox';
 import { categories } from '../galleryCategories';
 
+// One grid spot. A piece with several photos crossfades through them.
+const GalleryTile = ({ piece, index, currentTheme, onOpen }) => {
+  const cycleIndex = useImageCycle(piece.images.length, index);
+  return (
+    <button
+      type="button"
+      aria-label={`View image ${index + 1}`}
+      className="rise-in soft-grow relative aspect-square rounded-2xl overflow-hidden cursor-pointer shadow-xl"
+      style={{
+        backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.3)' : 'rgba(255, 255, 255, 0.3)',
+        '--d': `${staggerDelay(index, 0.1, 0.05) * 1000}ms`,
+      }}
+      onClick={() => onOpen(piece.images[cycleIndex])}
+    >
+      <CrossfadeImages images={piece.images} index={cycleIndex} className="object-cover" loading="lazy" opaque />
+    </button>
+  );
+};
+
 const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseLeave, onClick }) => {
-  const [particleState, setParticlesReady] = useState();
-  const [imageUrl, setImageUrl] = useState(null);
-  const [showParticles, setShowParticles] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
   const images = galleryManifest[category.key] || [];
   // Look for a file named "preview" (with any extension) first, otherwise use first image
   const previewImage = images.find(img => img.toLowerCase().includes('/preview.')) || images[0] || '';
-
-  console.log(`[${category.name}] Key: "${category.key}", Images found: ${images.length}, Preview: ${previewImage}`);
 
   // Check if mobile on mount and resize
   useEffect(() => {
@@ -30,115 +49,20 @@ const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseL
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Delay particle rendering until after expansion animation
+  // Only encode spaces in the path, leave other special characters
+  const imagePath = previewImage && getAssetPath(`/${previewImage.replace(/ /g, '%20')}`);
+  const imageUrl = failed ? null : imagePath;
+
+  // A background image can't report a failed load, so load it here too.
   useEffect(() => {
-    if (isHovered) {
-      const timer = setTimeout(() => setShowParticles(true), 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowParticles(false);
-    }
-  }, [isHovered]);
-
-  // Preload image
-  useEffect(() => {
-    if (previewImage) {
-      console.log(`[${category.name}] Attempting to load:`, previewImage);
-      // Only encode spaces in the path, leave other special characters
-      const fullPath = getAssetPath(`/${previewImage.replace(/ /g, '%20')}`);
-
-      // Directly set the image URL
-      setImageUrl(fullPath);
-
-      // Still preload to catch errors
-      const img = new Image();
-      img.onload = () => {
-        console.log(`[${category.name}] Successfully loaded:`, fullPath);
-      };
-      img.onerror = (e) => {
-        console.error(`[${category.name}] Failed to load:`, fullPath, e);
-        setImageUrl(null);
-      };
-      img.src = fullPath;
-    }
-  }, [previewImage, category.name]);
-
-  // Initialize particles once, not on every hover
-  useEffect(() => {
-    const particleThemes = ['twinkleFairyDream', 'celestialAngelicClouds', 'crystalSeasideGarden', 'midnightVelvetMeadow', 'sweetCherryLove'];
-    if (!particleThemes.includes(currentTheme?.id)) return;
-
-    initParticlesEngine(async (engine) => {
-      await loadFull(engine);
-    }).then(() => {
-      setParticlesReady("loaded");
-    });
-  }, [currentTheme?.id]);
-
-  const particleOptions = useMemo(() => ({
-    key: `star-${category.id}`,
-    name: "Star",
-    particles: {
-      number: {
-        value: 30,
-        density: { enable: false },
-      },
-      color: {
-        value: [
-          currentTheme?.colors.bgGradientStart,
-          currentTheme?.colors.bgGradientMid,
-          currentTheme?.colors.bgGradientEnd,
-          currentTheme?.colors.accentPrimary,
-          currentTheme?.colors.accentSecondary,
-        ],
-      },
-      shape: {
-        type: "star",
-        options: { star: { sides: 4 } },
-      },
-      opacity: { value: 0.9 },
-      size: { value: { min: 2, max: 5 } },
-      rotate: {
-        value: { min: 0, max: 360 },
-        enable: true,
-        direction: "clockwise",
-        animation: { enable: true, speed: 10, sync: false },
-      },
-      links: { enable: false },
-      reduceDuplicates: true,
-      move: {
-        enable: true,
-        center: { x: 50, y: 50 },
-      },
-    },
-    interactivity: { events: {} },
-    smooth: true,
-    fpsLimit: 120,
-    background: { color: "transparent", size: "cover" },
-    fullScreen: { enable: false },
-    detectRetina: true,
-    absorbers: [
-      {
-        enable: true,
-        opacity: 0,
-        size: { value: 1, density: 1, limit: { radius: 5, mass: 5 } },
-        position: { x: 50, y: 50 },
-      },
-    ],
-    emitters: [
-      {
-        autoPlay: true,
-        fill: true,
-        life: { wait: true },
-        rate: { quantity: 8, delay: 0.4 },
-        position: { x: 50, y: 50 },
-      },
-    ],
-  }), [category.id, currentTheme]);
-
-  const modifiedOptions = useMemo(() => {
-    return { ...particleOptions, autoPlay: isHovered };
-  }, [isHovered, particleOptions]);
+    if (!imagePath) return;
+    const img = new Image();
+    img.onerror = () => {
+      console.error(`[${category.name}] Failed to load:`, imagePath);
+      setFailed(true);
+    };
+    img.src = imagePath;
+  }, [imagePath, category.name]);
 
   const getClassName = () => {
     const baseClass = 'relative';
@@ -148,8 +72,6 @@ const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseL
     return baseClass;
   };
 
-  const shouldShowParticles = ['twinkleFairyDream', 'celestialAngelicClouds', 'crystalSeasideGarden', 'midnightVelvetMeadow', 'sweetCherryLove'].includes(currentTheme?.id);
-
   return (
     <div
       className={getClassName()}
@@ -158,37 +80,19 @@ const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseL
         height: isMobile ? '250px' : '500px',
         minHeight: isMobile ? '250px' : '500px',
         minWidth: isMobile ? '80px' : 'auto',
-        transition: 'flex 0.5s ease',
+        transition: 'flex 0.8s var(--ease-soft)',
         position: 'relative',
       }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onClick={onClick}
     >
-      {/* Particles effect - positioned above and around the card */}
-      {shouldShowParticles && particleState && showParticles && (
-        <div
-          className="absolute pointer-events-none"
-          style={{
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: '120%',
-            height: '120%',
-            zIndex: 30,
-          }}
-        >
-          <Particles
-            id={`gallery-particles-${category.id}`}
-            className="w-full h-full"
-            style={{ width: '100%', height: '100%' }}
-            particlesLoaded={async () => {
-              setParticlesReady("ready");
-            }}
-            options={modifiedOptions}
-          />
-        </div>
-      )}
+      {/* The rainbow theme has its own glow, from rainbow-glow-card */}
+      <HoverSparkles
+        currentTheme={currentTheme}
+        isHovering={isHovered && currentTheme?.id !== 'glitterGroovyRainbow'}
+        className="-inset-[8%] z-30"
+      />
 
       <div
         className={`rounded-3xl overflow-hidden cursor-pointer relative ${isMobile ? '' : 'shadow-2xl'}`}
@@ -196,7 +100,7 @@ const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseL
           width: '100%',
           height: '100%',
           border: `3px solid ${isHovered ? 'var(--accent-primary)' : 'transparent'}`,
-          transition: 'all 0.3s ease',
+          transition: 'border-color 0.5s var(--ease-soft)',
         }}
       >
         {/* Background image layer */}
@@ -241,10 +145,20 @@ const CategoryBox = ({ category, isHovered, currentTheme, onMouseEnter, onMouseL
           }}
         >
           <h2 className={`font-bonbon tracking-wider text-xs sm:text-lg md:text-2xl mb-0.5 sm:mb-1 px-1 ${isMobile ? 'text-left break-words' : 'text-center'}`}>{category.name}</h2>
-          {isHovered && !isMobile && (
-            <p className="text-center text-xs sm:text-sm opacity-90 font-jetbrains transition-opacity duration-300">
-              {category.description}
-            </p>
+          {!isMobile && (
+            // Grows open rather than popping in.
+            <div
+              className="grid"
+              style={{
+                gridTemplateRows: isHovered ? '1fr' : '0fr',
+                opacity: isHovered ? 0.9 : 0,
+                transition: 'grid-template-rows 0.8s var(--ease-soft), opacity 0.6s var(--ease-gentle)',
+              }}
+            >
+              <p className="overflow-hidden min-h-0 text-center text-xs sm:text-sm font-jetbrains">
+                ♡ {category.description} ♡
+              </p>
+            </div>
           )}
         </div>
       </div>
@@ -257,45 +171,35 @@ export const Gallery = ({ currentTheme }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [hoveredCategory, setHoveredCategory] = useState(null);
 
-  const getCategoryImages = (key) => {
-    // Images are already sorted by modification date in the manifest (preview first, then newest to oldest)
-    return galleryManifest[key] || [];
-  };
-
   if (selectedCategory) {
-    const images = getCategoryImages(selectedCategory.key);
+    const pieces = getGalleryPieces(selectedCategory.key);
+    const [decoLeft, decoRight] = selectedCategory.deco;
 
     return (
       <motion.div
-        className="w-full h-full flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
+        key="category"
+        className="page-enter w-full min-h-dvh flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
+        {...pageExit}
       >
-        {/* Header with back button */}
-        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex items-center justify-between px-2 sm:px-0">
-          <motion.button
-            className="flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-sm sm:text-lg"
+        {/* Header with back button. The side padding clears the music button,
+            which is fixed in the corner below lg. */}
+        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-3 px-9 sm:px-7 lg:px-0">
+          <button
+            type="button"
+            className="soft-grow flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-sm sm:text-lg"
             style={{
               background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
               color: 'white',
             }}
             onClick={() => setSelectedCategory(null)}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
           >
             ← back
-          </motion.button>
+          </button>
 
-          <motion.h1
-            className="font-kalnia text-lg sm:text-2xl md:text-3xl gradient-text text-center"
-            initial={{ scale: 0.97 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-          >
-            {selectedCategory.name}
-          </motion.h1>
+          {/* On phones the title gets its own row, so the decorations fit. */}
+          <h1 className="font-kalnia text-2xl md:text-3xl text-center w-full order-last sm:order-none sm:w-auto">
+            <TextReveal key={selectedCategory.id} text={`${decoLeft} ${selectedCategory.name} ${decoRight}`} gradient delay={150} />
+          </h1>
 
           <div className="w-16 sm:w-24" /> {/* Spacer for centering */}
         </div>
@@ -303,9 +207,10 @@ export const Gallery = ({ currentTheme }) => {
         {/* Category navigation tabs */}
         <div className="flex gap-1.5 sm:gap-2 mb-4 sm:mb-6 flex-wrap justify-center px-2 sm:px-0">
           {categories.map((cat) => (
-            <motion.button
+            <button
               key={cat.id}
-              className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm"
+              type="button"
+              className="soft-grow px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm"
               style={{
                 background: selectedCategory.id === cat.id
                   ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
@@ -321,63 +226,39 @@ export const Gallery = ({ currentTheme }) => {
                   source: 'tab_navigation',
                 });
               }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
             >
               {cat.name}
-            </motion.button>
+            </button>
           ))}
         </div>
 
-        {/* Image grid */}
-        <motion.div
+        {/* Image grid. Keyed by category so every tile replays its entrance. */}
+        <div
+          key={selectedCategory.id}
           className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 w-full max-w-7xl px-2 sm:px-0"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.5, ease: 'easeOut' }}
         >
-          {images.map((imagePath, index) => {
-            // Only encode spaces in the path, leave other special characters
-            const encodedSrc = getAssetPath(`/${imagePath.replace(/ /g, '%20')}`);
-            return (
-              <motion.div
-                key={imagePath}
-                className="relative aspect-square rounded-2xl overflow-hidden cursor-pointer shadow-xl"
-                style={{
-                  backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.3)' : 'rgba(255, 255, 255, 0.3)',
-                }}
-                initial={{ opacity: 0, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: staggerDelay(index), duration: 0.4, ease: 'easeOut' }}
-                whileHover={{ scale: 1.05, zIndex: 10 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => {
-                  setSelectedImage(imagePath);
-                  trackEvent('gallery_image_clicked', {
-                    category_id: selectedCategory.id,
-                    category_name: selectedCategory.name,
-                    image_path: imagePath,
-                    image_index: index,
-                  });
-                }}
-              >
-                <img
-                  src={encodedSrc}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                  onError={(e) => {
-                    console.error(`Failed to load image: ${imagePath}`, `Encoded: ${encodedSrc}`);
-                  }}
-                />
-              </motion.div>
-            );
-          })}
-        </motion.div>
+          {pieces.map((piece, index) => (
+            <GalleryTile
+              key={piece.id}
+              piece={piece}
+              index={index}
+              currentTheme={currentTheme}
+              onOpen={(imagePath) => {
+                setSelectedImage(imagePath);
+                trackEvent('gallery_image_clicked', {
+                  category_id: selectedCategory.id,
+                  category_name: selectedCategory.name,
+                  image_path: imagePath,
+                  image_index: index,
+                });
+              }}
+            />
+          ))}
+        </div>
 
         {/* Lightbox for selected image */}
         <GalleryLightbox
-          images={images}
+          images={getGalleryImages(selectedCategory.key)}
           currentImage={selectedImage}
           onClose={() => setSelectedImage(null)}
           onSelect={setSelectedImage}
@@ -388,30 +269,15 @@ export const Gallery = ({ currentTheme }) => {
 
   return (
     <motion.div
-      className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
+      key="categories"
+      className="page-enter w-full min-h-dvh flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
+      {...pageExit}
     >
-      <motion.h1
-        className="font-kalnia text-2xl sm:text-3xl md:text-4xl mb-4 gradient-text text-center relative z-10"
-        style={{ overflow: 'visible' }}
-        initial={{ scale: 0.97 }}
-        animate={{ scale: 1 }}
-        transition={{ duration: 0.7, ease: 'easeOut' }}
-      >
-        <Sparkle count={15} />
-        ₊˚⊹♡ gallery ♡⊹˚₊
-      </motion.h1>
-
-      <p className="text-center mb-8 text-sm sm:text-base md:text-lg lg:text-xl font-bonbon tracking-wider px-4" style={{ color: 'var(--text-primary)' }}>
-        ⊹ creations & artwork ⊹
-      </p>
+      <PageHeader title="₊˚⊹♡ gallery ♡⊹˚₊" subtitle="⊹ creations & artwork ⊹" className="mb-4" />
 
       {/* Expandable category boxes */}
       <div
-        className="flex flex-row gap-2 sm:gap-4 w-full max-w-6xl items-stretch pb-4 pt-8 overflow-x-auto sm:overflow-x-visible"
+        className="flex flex-row gap-2 sm:gap-4 w-full max-w-6xl items-stretch pb-5 sm:pb-4 pt-8 overflow-x-auto sm:overflow-x-visible"
         style={{
           overflowY: 'visible'
         }}
@@ -426,6 +292,7 @@ export const Gallery = ({ currentTheme }) => {
             onMouseLeave={() => setHoveredCategory(null)}
             onClick={() => {
               setSelectedCategory(category);
+              setHoveredCategory(null); // The box is gone before the pointer can leave it.
               trackEvent('gallery_category_selected', {
                 category_id: category.id,
                 category_name: category.name,
@@ -435,16 +302,10 @@ export const Gallery = ({ currentTheme }) => {
         ))}
       </div>
 
-      <motion.p
-        className="mt-8 text-xs sm:text-sm px-4 text-center"
-        style={{ color: 'var(--text-secondary)' }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.6 }}
-      >
+      <p className="fade-in mt-8 text-xs sm:text-sm px-4 text-center" style={{ color: 'var(--text-secondary)', '--d': '600ms' }}>
         <span className="hidden sm:inline">⋆｡°✩ hover to preview, click to explore ✩°｡⋆</span>
         <span className="sm:hidden">⋆｡°✩ tap to explore ✩°｡⋆</span>
-      </motion.p>
+      </p>
     </motion.div>
   );
 };

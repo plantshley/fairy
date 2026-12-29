@@ -1,16 +1,17 @@
 import { staggerDelay } from '../../utils/staggerDelay';
+import { EASE_SOFT } from '../../utils/pageTransition';
 
-// Spread onto each pixel page's root <motion.div>. Deliberately identical to the
-// values the standard-theme pages use (Home/Shop/Links), so switching tabs feels
+// Spread onto each pixel page's root <motion.div>. Matches the standard
+// pages' .page-enter and pageExit timings, so switching tabs feels
 // the same whichever theme is active instead of cutting instantly.
 //
 // Lives in its own module rather than PixelKit.jsx: mixing non-component exports
 // into a file of components breaks React Fast Refresh.
 export const pixelPageTransition = {
-  initial: { opacity: 0, y: 10 },
+  initial: { opacity: 0, y: 18 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -10 },
-  transition: { duration: 0.6, ease: 'easeOut' },
+  exit: { opacity: 0, transition: { duration: 0.25, ease: 'easeOut' } },
+  transition: { duration: 0.9, ease: EASE_SOFT },
 };
 
 // Entrance for a block inside a pixel page. Mirrors what the standard-theme

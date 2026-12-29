@@ -14,6 +14,7 @@ npm run build            # Production build (base "/fairy/" for GitHub Pages)
 npm run lint             # ESLint over the project
 npm run preview          # Preview production build
 npm run update-gallery   # Regenerate src/galleryManifest.json from public/gallery/
+npm run compress-shop    # Shrink shop images and rebuild the grid's small copies
 npm run deploy           # Build + publish dist/ via gh-pages
 ```
 
@@ -31,6 +32,9 @@ The build page renders `BuildYourOwnV2` (not `BuildYourOwn` — V1 is kept aroun
 
 The accessible-fonts toggle adds a `accessible-fonts` class on `<body>` and persists to `localStorage`. Theme choice also persists to `localStorage` under the `fairy-theme` key (stored by `currentTheme.id`); `App.jsx` restores it on load, falling back to `twinkleFairyDream` if the key is missing or names an unknown theme.
 
+### Motion
+Looping animations are CSS classes in the Motion section of [index.css](fairy-shop/src/index.css) (`floaty`, `rise-in`, `fade-in`, `soft-hover`). They only change transform and opacity, so the browser can run them off the main thread. Don't loop with framer-motion, `background-position`, or SVG `<animate>` tags: one of those running forces every other animation back onto the main thread. Page titles fade in by letter through `TextReveal`, and `body.reduce-motion` turns all of it off.
+
 ### Asset paths (GitHub Pages base path)
 [vite.config.js](fairy-shop/vite.config.js) sets `base: '/fairy/'` in production. **Always** route public-folder asset URLs through `getAssetPath()` from [src/utils/assetPath.js](fairy-shop/src/utils/assetPath.js) — it prepends `import.meta.env.BASE_URL`. Hardcoding `/foo.png` will 404 on the deployed site. This applies to every SVG/image/audio path referenced from JS (the build page references hundreds of SVGs this way).
 
@@ -41,7 +45,12 @@ Gallery images are dropped into `public/gallery/<category>/` (categories listed 
 
 Sort order in the manifest: files starting with `preview` come first; `traditional works` sorts by filename desc; everything else sorts by mtime desc.
 
+Several photos of one piece share a grid spot, grouped by [galleryPieces.js](fairy-shop/src/utils/galleryPieces.js). Files named `<name>`, `<name>-2`, and `<name>-3` group on their own. Photos that kept their camera names are listed by hand in `SAME_PIECE` there, cover photo first.
+
 Note the category-name mismatch: [src/galleryData.js](fairy-shop/src/galleryData.js) declares folder `cards & sketches` but the script and actual folder use `cards-and-sketches`. If you touch gallery code, double-check which is authoritative for the path you're rendering.
+
+### Shop images
+Run `npm run compress-shop` after changing anything in `public/shop/`. It shrinks new originals, makes the small WebP copies the grid shows (`public/shop/small/`), and lists every product's images in `src/shopImages.json`. The lightbox uses the full-size files. A product missing from the list still shows up, because [useProductImages.js](fairy-shop/src/hooks/useProductImages.js) looks its images up by name.
 
 ### Build-Your-Own designer
 [src/pages/BuildYourOwnV2.jsx](fairy-shop/src/pages/BuildYourOwnV2.jsx) (~3k lines) is the plushie designer. It uses `react-konva` (`Stage` / `Layer` / `KonvaImage` / `Transformer`) with SVG body+part assets loaded from `public/build-svgs/` via `useImage`. Mobile UI is split out under [src/components/mobile/](fairy-shop/src/components/mobile/) (bottom sheet + per-tab content). Convention for part assets: previews use the v1 SVG, canvas uses the `*2.svg` variant — don't unify these without checking which the part picker vs. the canvas expects.

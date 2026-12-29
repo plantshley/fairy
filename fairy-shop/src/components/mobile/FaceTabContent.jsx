@@ -19,13 +19,12 @@ export const FaceTabContent = ({ parts, onAddObject, theme }) => {
         {facialParts.map((part) => (
           <motion.button
             key={part.id}
-            className="p-1 rounded-xl transition-all shadow-sm aspect-square flex items-center justify-center"
+            className="p-1 soft-hover rounded-xl shadow-sm aspect-square flex items-center justify-center"
             style={{
               backgroundColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
             }}
             onClick={() => onAddObject(part)}
             whileTap={{ scale: 0.9 }}
-            whileHover={{ scale: 1.05 }}
             title={`Add ${part.name}`}
           >
             <img

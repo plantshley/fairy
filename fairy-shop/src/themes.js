@@ -166,7 +166,7 @@ export const themes = {
       heading: '"Rainyhearts", "Pixelify Sans", monospace',
       body: '"Silkscreen", "Pixelify Sans", monospace',
     },
-    emojis: ['🦄', '✦', '♡', '✿', '★', '✧'],
+    emojis: ['✦', '✿', '♡', '🦄', '♡', '✿', '✦'],
     decorations: ['⋆˚｡⋆', '⊹˚. ♡ .˚⊹', '✦°｡⋆', '｡°✩'],
     cursor: 'pixel/icons/kuromi.gif',
   },

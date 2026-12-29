@@ -1,0 +1,350 @@
+{
+  "cherry-poodle": {
+    "transparents": [
+      "shop/product-transparents/cherry-poodle.png",
+      "shop/product-transparents/cherry-poodle-2.png"
+    ],
+    "photos": [
+      "shop/product-photos/cherry-poodle.jpg",
+      "shop/product-photos/cherry-poodle-2.jpg",
+      "shop/product-photos/cherry-poodle-3.jpg"
+    ]
+  },
+  "narwhal-clown": {
+    "transparents": [
+      "shop/product-transparents/narwhal-clown.png"
+    ],
+    "photos": [
+      "shop/product-photos/narwhal-clown.jpg"
+    ]
+  },
+  "ruby-warmth": {
+    "transparents": [
+      "shop/product-transparents/ruby-warmth.png"
+    ],
+    "photos": [
+      "shop/product-photos/ruby-warmth.jpg",
+      "shop/product-photos/ruby-warmth-2.jpg"
+    ]
+  },
+  "key-lime": {
+    "transparents": [
+      "shop/product-transparents/key-lime.png",
+      "shop/product-transparents/key-lime-2.png"
+    ],
+    "photos": [
+      "shop/product-photos/key-lime.jpg",
+      "shop/product-photos/key-lime-2.jpg"
+    ]
+  },
+  "nautical-night": {
+    "transparents": [
+      "shop/product-transparents/nautical-night.png"
+    ],
+    "photos": [
+      "shop/product-photos/nautical-night.jpg",
+      "shop/product-photos/nautical-night-2.jpg"
+    ]
+  },
+  "silver-light": {
+    "transparents": [
+      "shop/product-transparents/silver-light.png"
+    ],
+    "photos": [
+      "shop/product-photos/silver-light.jpg"
+    ]
+  },
+  "strawb-cream": {
+    "transparents": [
+      "shop/product-transparents/strawb-cream.png"
+    ],
+    "photos": [
+      "shop/product-photos/strawb-cream.jpg",
+      "shop/product-photos/strawb-cream-2.jpg"
+    ]
+  },
+  "carrot-cake": {
+    "transparents": [
+      "shop/product-transparents/carrot-cake.png",
+      "shop/product-transparents/carrot-cake-2.png"
+    ],
+    "photos": [
+      "shop/product-photos/carrot-cake.jpg",
+      "shop/product-photos/carrot-cake-2.jpg"
+    ]
+  },
+  "ginkgo-fairy": {
+    "transparents": [
+      "shop/product-transparents/ginkgo-fairy.png"
+    ],
+    "photos": [
+      "shop/product-photos/ginkgo-fairy.jpg"
+    ]
+  },
+  "amber-glow-butterfly": {
+    "transparents": [
+      "shop/product-transparents/amber-glow-butterfly.png"
+    ],
+    "photos": [
+      "shop/product-photos/amber-glow-butterfly.jpg"
+    ]
+  },
+  "franken-frootie": {
+    "transparents": [
+      "shop/product-transparents/franken-frootie.png"
+    ],
+    "photos": [
+      "shop/product-photos/franken-frootie.jpg"
+    ]
+  },
+  "garnet-starlight-witch": {
+    "transparents": [
+      "shop/product-transparents/garnet-starlight-witch.png"
+    ],
+    "photos": [
+      "shop/product-photos/garnet-starlight-witch.jpg",
+      "shop/product-photos/garnet-starlight-witch-2.jpg"
+    ]
+  },
+  "sunset-candy-spider": {
+    "transparents": [
+      "shop/product-transparents/sunset-candy-spider.png",
+      "shop/product-transparents/sunset-candy-spider-2.png",
+      "shop/product-transparents/sunset-candy-spider-3.png"
+    ],
+    "photos": [
+      "shop/product-photos/sunset-candy-spider.jpg",
+      "shop/product-photos/sunset-candy-spider-2.jpg",
+      "shop/product-photos/sunset-candy-spider-3.jpg"
+    ]
+  },
+  "choco-mint-macaron": {
+    "transparents": [
+      "shop/product-transparents/choco-mint-macaron.png",
+      "shop/product-transparents/choco-mint-macaron-2.png"
+    ],
+    "photos": [
+      "shop/product-photos/choco-mint-macaron.jpg",
+      "shop/product-photos/choco-mint-macaron-2.jpg"
+    ]
+  },
+  "ruby-blaze-crab": {
+    "transparents": [
+      "shop/product-transparents/ruby-blaze-crab.png"
+    ],
+    "photos": [
+      "shop/product-photos/ruby-blaze-crab.jpg",
+      "shop/product-photos/ruby-blaze-crab-2.jpg"
+    ]
+  },
+  "lullaby-starlight-wizard": {
+    "transparents": [
+      "shop/product-transparents/lullaby-starlight-wizard.png"
+    ],
+    "photos": [
+      "shop/product-photos/lullaby-starlight-wizard.jpg",
+      "shop/product-photos/lullaby-starlight-wizard-2.jpg"
+    ]
+  },
+  "blushing-quartzite-reindeer": {
+    "transparents": [
+      "shop/product-transparents/blushing-quartzite-reindeer.png"
+    ],
+    "photos": [
+      "shop/product-photos/blushing-quartzite-reindeer.jpg"
+    ]
+  },
+  "raspberry-mocha": {
+    "transparents": [
+      "shop/product-transparents/raspberry-mocha.png"
+    ],
+    "photos": [
+      "shop/product-photos/raspberry-mocha.jpg",
+      "shop/product-photos/raspberry-mocha-2.jpg",
+      "shop/product-photos/raspberry-mocha-3.jpg"
+    ]
+  },
+  "star-bee": {
+    "transparents": [
+      "shop/product-transparents/star-bee.png"
+    ],
+    "photos": [
+      "shop/product-photos/star-bee.jpg",
+      "shop/product-photos/star-bee-2.jpg"
+    ]
+  },
+  "vampire-rock-harpy": {
+    "transparents": [
+      "shop/product-transparents/vampire-rock-harpy.png"
+    ],
+    "photos": [
+      "shop/product-photos/vampire-rock-harpy.jpg"
+    ]
+  },
+  "blip": {
+    "transparents": [
+      "shop/product-transparents/blip.png",
+      "shop/product-transparents/blip-2.png"
+    ],
+    "photos": [
+      "shop/product-photos/blip.jpg",
+      "shop/product-photos/blip-2.jpg"
+    ]
+  },
+  "midnight-sun-lovely": {
+    "transparents": [
+      "shop/product-transparents/midnight-sun-lovely.png"
+    ],
+    "photos": [
+      "shop/product-photos/midnight-sun-lovely.jpg"
+    ]
+  },
+  "coasters": {
+    "transparents": [
+      "shop/product-transparents/coasters.png",
+      "shop/product-transparents/coasters-2.png",
+      "shop/product-transparents/coasters-3.png",
+      "shop/product-transparents/coasters-4.png",
+      "shop/product-transparents/coasters-5.png"
+    ],
+    "photos": [
+      "shop/product-photos/coasters.jpg",
+      "shop/product-photos/coasters-2.jpg",
+      "shop/product-photos/coasters-3.jpg",
+      "shop/product-photos/coasters-4.jpg",
+      "shop/product-photos/coasters-5.jpg"
+    ]
+  },
+  "mini-magnets": {
+    "transparents": [
+      "shop/product-transparents/mini-magnets.png",
+      "shop/product-transparents/mini-magnets-2.png",
+      "shop/product-transparents/mini-magnets-3.png"
+    ],
+    "photos": [
+      "shop/product-photos/mini-magnets.jpg",
+      "shop/product-photos/mini-magnets-2.jpg",
+      "shop/product-photos/mini-magnets-3.jpg"
+    ]
+  },
+  "pan-pride-party": {
+    "transparents": [
+      "shop/product-transparents/pan-pride-party.png"
+    ],
+    "photos": [
+      "shop/product-photos/pan-pride-party.jpg",
+      "shop/product-photos/pan-pride-party-2.jpg"
+    ]
+  },
+  "holy-night-candle": {
+    "transparents": [
+      "shop/product-transparents/holy-night-candle.png"
+    ],
+    "photos": [
+      "shop/product-photos/holy-night-candle.jpg"
+    ]
+  },
+  "barasuishou": {
+    "transparents": [
+      "shop/product-transparents/barasuishou.png"
+    ],
+    "photos": [
+      "shop/product-photos/barasuishou.jpg"
+    ]
+  },
+  "black-cherry-imp": {
+    "transparents": [
+      "shop/product-transparents/black-cherry-imp.png"
+    ],
+    "photos": [
+      "shop/product-photos/black-cherry-imp.jpg"
+    ]
+  },
+  "silver-moon": {
+    "transparents": [
+      "shop/product-transparents/silver-moon.png"
+    ],
+    "photos": [
+      "shop/product-photos/silver-moon.jpg",
+      "shop/product-photos/silver-moon-2.jpg"
+    ]
+  },
+  "twinkle-hearts-griffon": {
+    "transparents": [
+      "shop/product-transparents/twinkle-hearts-griffon.png"
+    ],
+    "photos": [
+      "shop/product-photos/twinkle-hearts-griffon.jpg"
+    ]
+  },
+  "kirapillar-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/kirapillar-friend-pattern.png"
+    ],
+    "photos": [
+      "shop/product-photos/kirapillar-friend-pattern.png",
+      "shop/product-photos/kirapillar-friend-pattern-2.png",
+      "shop/product-photos/kirapillar-friend-pattern-3.png",
+      "shop/product-photos/kirapillar-friend-pattern-4.png"
+    ]
+  },
+  "toodie-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/toodie-friend-pattern.png"
+    ],
+    "photos": [
+      "shop/product-photos/toodie-friend-pattern.png",
+      "shop/product-photos/toodie-friend-pattern-2.png",
+      "shop/product-photos/toodie-friend-pattern-3.png"
+    ]
+  },
+  "sylph-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/sylph-friend-pattern.png"
+    ],
+    "photos": [
+      "shop/product-photos/sylph-friend-pattern.png",
+      "shop/product-photos/sylph-friend-pattern-2.png",
+      "shop/product-photos/sylph-friend-pattern-3.png"
+    ]
+  },
+  "kirarin-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/kirarin-friend-pattern.png"
+    ],
+    "photos": [
+      "shop/product-photos/kirarin-friend-pattern.png",
+      "shop/product-photos/kirarin-friend-pattern-2.png",
+      "shop/product-photos/kirarin-friend-pattern-3.png"
+    ]
+  },
+  "tenshi-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/tenshi-friend-pattern.jpg"
+    ],
+    "photos": [
+      "shop/product-photos/tenshi-friend-pattern.jpg",
+      "shop/product-photos/tenshi-friend-pattern-2.jpg",
+      "shop/product-photos/tenshi-friend-pattern-3.jpg",
+      "shop/product-photos/tenshi-friend-pattern-4.jpg"
+    ]
+  },
+  "harpy-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/harpy-friend-pattern.jpg"
+    ],
+    "photos": [
+      "shop/product-photos/harpy-friend-pattern.jpg",
+      "shop/product-photos/harpy-friend-pattern-2.jpg"
+    ]
+  },
+  "griffon-friend-pattern": {
+    "transparents": [
+      "shop/product-transparents/griffon-friend-pattern.png"
+    ],
+    "photos": [
+      "shop/product-photos/griffon-friend-pattern.png",
+      "shop/product-photos/griffon-friend-pattern-2.png"
+    ]
+  }
+}

@@ -3,6 +3,8 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Stage, Layer, Image as KonvaImage, Line, Transformer, Rect, Text, Group, Circle, Shape } from 'react-konva';
 import useImage from 'use-image';
 import { Sparkle } from '../components/Sparkle';
+import { TextReveal } from '../components/TextReveal';
+import { EASE_SOFT } from '../utils/pageTransition';
 import { ColorPicker } from '../components/ColorPicker';
 import { getAssetPath } from '../utils/assetPath';
 import { trackEvent } from '../utils/analytics';
@@ -1457,6 +1459,17 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     });
   };
 
+  // The swatches on screen always include the color and outline the next (or
+  // selected) object starts with, even after they've aged out of the list.
+  const selectedObject = !freeDrawMode && placedObjects.find(obj => obj.id === selectedId);
+  const startingColors = [...new Set((selectedObject
+    ? [selectedObject.color || currentColor, selectedObject.outlineColor || '#000000']
+    : [currentColor, currentOutlineColor]
+  ).map(c => c.slice(0, 7).toLowerCase()))];
+  const swatches = recentColors.slice(0, 10);
+  startingColors.filter(c => !swatches.includes(c)).reverse().forEach(c => swatches.unshift(c));
+  while (swatches.length > 10) swatches.splice(swatches.findLastIndex(c => !startingColors.includes(c)), 1);
+
   const handleColorChange = (newColor) => {
     setActiveColorTarget('objectColor');
     setCurrentColor(newColor);
@@ -2419,22 +2432,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           ✦ kirametki designer ✦
         </h1>
       ) : (
-        <motion.h1
-          className={`font-kalnia sm:text-3xl md:text-4xl gradient-text text-center relative z-10 ${isMobileLayout ? 'text-base mb-1' : 'text-xl mb-2 sm:mb-4'}`}
-          style={{ overflow: 'visible' }}
-          initial={{ scale: 0.9 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
+        <h1
+          className={`font-kalnia sm:text-3xl md:text-4xl text-center relative z-10 ${isMobileLayout ? 'text-base mb-1' : 'text-xl mb-2 sm:mb-4'}`}
         >
           <Sparkle count={15} />
-          ˚₊‧꒰ა ★ kirametki designer ★ ໒꒱ ‧₊˚
-        </motion.h1>
+          <TextReveal text="˚₊‧꒰ა ★ kirametki designer ★ ໒꒱ ‧₊˚" gradient delay={150} />
+        </h1>
       )}
 
       {/* Subtitle hidden in the mobile bottom-sheet layout so the canvas can sit higher. */}
       {!isMobileLayout && (
         <p className={`text-center mb-2 sm:mb-4 text-sm sm:text-base md:text-lg lg:text-xl tracking-wider px-4 ${pixel ? 'font-pixel' : 'font-bonbon'}`} style={{ color: 'var(--text-primary)' }}>
-          ⋆｡°✩ build your own kirametki creature ✩°｡⋆
+          <TextReveal text="⋆｡°✩ build your own kirametki creature ✩°｡⋆" delay={450} />
         </p>
       )}
 
@@ -2472,7 +2481,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           className="backdrop-blur-md rounded-3xl p-4 shadow-xl landscape:w-80 lg:w-96 flex-shrink-0 overflow-y-auto landscape:self-stretch lg:self-stretch"
           initial={{ x: -20, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          transition={{ delay: 0.1 }}
+          transition={{ delay: 0.1, duration: 0.8, ease: EASE_SOFT }}
           style={{
             maxHeight: 'calc(100vh - 162px)',
             backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.9)' : 'rgba(255, 255, 255, 0.9)',
@@ -2493,10 +2502,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   {bodyTypes.map((body) => (
                     <button
                       key={body.id}
-                      className={`p-1 rounded-2xl transition-all shadow-md aspect-square flex flex-col items-center justify-center ${
+                      className={`p-1 rounded-2xl shadow-md aspect-square flex flex-col items-center justify-center ${
                         selectedBody?.id === body.id
-                          ? 'ring-2 ring-offset-2 scale-105'
-                          : 'hover:scale-105'
+                          ? 'ring-2 ring-offset-2'
+                          : 'soft-hover'
                       }`}
                       style={{
                         '--tw-ring-color': currentTheme?.colors?.accentPrimary || '#ff9dda',
@@ -2553,7 +2562,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 {parts.eyes.map((part) => (
                   <button
                     key={part.id}
-                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl transition-all hover:scale-110 shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
+                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
                     style={{
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
@@ -2581,7 +2590,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 {parts.limbs.map((part) => (
                   <button
                     key={part.id}
-                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl transition-all hover:scale-110 shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
+                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
                     style={{
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
@@ -2609,7 +2618,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 {parts.accessories.map((part) => (
                   <button
                     key={part.id}
-                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl transition-all hover:scale-110 shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
+                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
                     style={{
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
@@ -2637,7 +2646,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 {parts.earsWingsTails.map((part) => (
                   <button
                     key={part.id}
-                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl transition-all hover:scale-110 shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
+                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
                     style={{
                       backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
                     }}
@@ -2658,7 +2667,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2668,7 +2677,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     ↔️ Flip
                   </button>
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2680,7 +2689,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2690,7 +2699,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                      ⬆  Forward
                   </button>
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2700,7 +2709,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                      ⬇  Backward
                   </button>
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2710,7 +2719,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     ⏫ To Front
                   </button>
                   <button
-                    className="py-1 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 text-center"
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
                     style={{
                       background: 'var(--bg-gradient-start)',
                       color: 'var(--text-primary)',
@@ -2721,7 +2730,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   </button>
                 </div>
                 <button
-                  className="w-full py-1.5 px-2 rounded-xl text-[13px] font-medium transition-all hover:scale-105 flex items-center justify-center gap-1.5"
+                  className="w-full py-1.5 px-2 rounded-xl text-[13px] font-medium soft-hover flex items-center justify-center gap-1.5"
                   style={{
                     background: currentTheme?.id === 'midnightVelvetMeadow'
                       ? 'rgba(255, 100, 100, 0.3)'
@@ -2745,17 +2754,17 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             <h3 className="font-bonbon tracking-wider text-xl font-bold text-center mb-3" style={{ color: 'var(--text-primary)' }}>Colors</h3>
 
             {/* Recent Colors - above pickers */}
-            {recentColors.length > 0 && (
+            {swatches.length > 0 && (
               <div className="mb-2 p-2 rounded-xl" style={{ backgroundColor: 'rgba(0, 0, 0, 0)' }}>
                 <span className="text-xs font-medium block text-center mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                   Recent Colors
                 </span>
                 <div className="grid grid-cols-5 gap-1.5 justify-items-center max-w-[10rem] mx-auto">
-                  {recentColors.slice(0, 10).map((rc) => (
+                  {swatches.map((rc) => (
                     <button
                       key={rc}
                       type="button"
-                      className="w-5 h-5 rounded-full border-2 transition-transform hover:scale-125"
+                      className="w-5 h-5 rounded-full border-2 soft-hover"
                       style={{
                         backgroundColor: rc,
                         borderColor: rc === '#ffffff' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.3)',
@@ -2815,7 +2824,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 label="Body Color"
               />
               <button
-                className="py-1 px-2 rounded-xl text-xs font-medium transition-all hover:scale-105 whitespace-nowrap ml-auto"
+                className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
                   background: 'var(--bg-gradient-start)',
                   color: 'var(--text-primary)',
@@ -2836,7 +2845,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 label="Body Outline"
               />
               <button
-                className="py-1 px-2 rounded-xl text-xs font-medium transition-all hover:scale-105 whitespace-nowrap ml-auto"
+                className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
                   background: 'var(--bg-gradient-start)',
                   color: 'var(--text-primary)',
@@ -2857,7 +2866,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 label="Object/Drawing Color"
               />
               <button
-                className="py-1 px-2 rounded-xl text-xs font-medium transition-all hover:scale-105 whitespace-nowrap ml-auto"
+                className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
                   background: 'var(--bg-gradient-start)',
                   color: 'var(--text-primary)',
@@ -2878,7 +2887,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 label="Object Outline"
               />
               <button
-                className="py-1 px-2 rounded-xl text-xs font-medium transition-all hover:scale-105 whitespace-nowrap ml-auto"
+                className="py-1 px-2 rounded-xl text-xs font-medium soft-hover whitespace-nowrap ml-auto"
                 style={{
                   background: 'var(--bg-gradient-start)',
                   color: 'var(--text-primary)',
@@ -2895,7 +2904,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           {/* Actions */}
           <div className="space-y-2">
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
@@ -2907,7 +2916,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             </button>
             {exportMenuOpen && !isMobileLayout && <ExportOptions onExport={handleExport} />}
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
@@ -2918,7 +2927,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               {capturing === 'request' ? '💐 Getting your creature ready…' : fromForm ? '💐 Save & return to form' : '💐 Request this creature'}
             </button>
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-secondary), var(--accent-primary))',
                 color: 'white',
@@ -2928,7 +2937,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               ✨ Save & Continue
             </button>
             <button
-              className="w-full py-2 px-4 rounded-xl font-medium transition-all hover:scale-105"
+              className="w-full py-2 px-4 rounded-xl font-medium text-left soft-hover"
               style={{
                 background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                 color: 'white',
@@ -2951,9 +2960,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             flex: 1,
             touchAction: 'none', // Prevent touch scrolling
           }}
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.2 }}
+          initial={{ y: 14, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2, duration: 0.8, ease: EASE_SOFT }}
         >
           <div
             className="w-full h-full flex items-center justify-center"
@@ -3886,7 +3895,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     addRecentColor(newColor);
                   }}
                   onHistorySave={saveToHistory}
-                  recentColors={recentColors}
+                  recentColors={swatches}
                   onRecentColorClick={handleRecentColorClick}
                   onSetActiveTarget={setActiveColorTarget}
                   theme={currentTheme}

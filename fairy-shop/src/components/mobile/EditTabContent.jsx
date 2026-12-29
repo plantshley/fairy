@@ -65,11 +65,10 @@ export const EditTabContent = ({
         {actions.map((action) => (
           <motion.button
             key={action.id}
-            className="py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 transition-colors justify-center"
+            className="py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 soft-hover justify-center"
             style={buttonStyle}
             onClick={action.onClick}
             whileTap={{ scale: 0.98 }}
-            whileHover={{ scale: 1.01 }}
           >
             <span className="text-sm sm:text-base md:text-lg">{action.icon}</span>
             <span>{action.label}</span>
@@ -79,11 +78,10 @@ export const EditTabContent = ({
 
       {/* Delete button - full width below */}
       <motion.button
-        className="w-full py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 transition-colors justify-center"
+        className="w-full py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 soft-hover justify-center"
         style={deleteButtonStyle}
         onClick={onDelete}
         whileTap={{ scale: 0.98 }}
-        whileHover={{ scale: 1.01 }}
       >
         <span className="text-sm sm:text-base md:text-lg">🗑️</span>
         <span>Delete Object</span>

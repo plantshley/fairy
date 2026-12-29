@@ -8,33 +8,15 @@
 // skipped, so dropping in a new big photo and re-running only compresses the new
 // one — it won't re-encode (and slowly degrade) images that are already optimized.
 //
+// Then makes the small copies the Shop grid shows (see shopThumbs.mjs).
+//
 // Run from fairy-shop/:  npm run compress-shop   (or: node scripts/compressShopImages.mjs)
-import { readFile, readdir, rename, stat } from 'node:fs/promises';
-import { join, dirname, extname, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readdir, rename, stat } from 'node:fs/promises';
+import { join, extname } from 'node:path';
 import sharp from 'sharp';
+import { FOLDERS, matchesProduct, makeShopThumbs } from './shopThumbs.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const root = join(__dirname, '..');
 const MAX_EDGE = 1400;
-
-const FOLDERS = [
-  join(root, 'public', 'shop', 'product-transparents'),
-  join(root, 'public', 'shop', 'product-photos'),
-];
-
-// Pull the product slugs straight out of shopProducts.js so this stays in sync.
-const src = await readFile(join(root, 'src', 'shopProducts.js'), 'utf8');
-const slugs = [...src.matchAll(/slug:\s*'([^']+)'/g)].map((m) => m[1]);
-const slugSet = new Set(slugs);
-
-// A filename belongs to a product if it's "<slug>.ext" or "<slug>-<n>.ext".
-const matchesProduct = (name) => {
-  const stem = basename(name, extname(name));
-  if (slugSet.has(stem)) return true;
-  const m = stem.match(/^(.*)-\d+$/);
-  return m ? slugSet.has(m[1]) : false;
-};
 
 // A file is considered "already optimized" (skip it on re-runs) when it's within
 // the max edge AND under a generous size budget. Freshly dropped camera exports /
@@ -114,3 +96,5 @@ console.log(
   `\n${count} files compressed: ${fmtMB(totalBefore)}MB -> ${fmtMB(totalAfter)}MB ` +
     `(saved ${fmtMB(totalBefore - totalAfter)}MB) · ${skipped} already optimized (skipped)`
 );
+
+await makeShopThumbs();

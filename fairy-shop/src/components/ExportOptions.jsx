@@ -27,7 +27,7 @@ const OptionButtons = ({ onExport }) => (
     {OPTIONS.map((opt) => (
       <button
         key={opt.id}
-        className="w-full py-1.5 px-3 rounded-xl text-sm font-medium transition-all hover:scale-[1.02] flex items-center gap-2"
+        className="w-full py-1.5 px-3 rounded-xl text-sm font-medium soft-hover flex items-center gap-2"
         style={{ background: 'var(--bg-gradient-start)', color: 'var(--text-primary)' }}
         onClick={() => onExport(opt.id)}
       >

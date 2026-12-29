@@ -401,6 +401,17 @@
   --font-body: 'Silkscreen', 'Pixelify Sans', monospace;
 }
 
+/* Silkscreen only has capitals and runs wide, so the theme picker uses the title
+   font for everything. */
+.theme-pixel:not(.accessible-fonts) .theme-picker {
+  --font-decorative: var(--font-heading);
+  font-family: var(--font-heading);
+}
+.theme-pixel:not(.accessible-fonts) .theme-picker .font-bonbon {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
 /* Square the rounded chrome and swap glassy panels for hard pixel borders.
    Scoped to .pixel-build so only the build page is affected. */
 .theme-pixel .pixel-build [class*="rounded"] { border-radius: 0 !important; }

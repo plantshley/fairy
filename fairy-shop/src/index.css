@@ -48,6 +48,10 @@
   --font-heading: 'Kalnia Glaze', serif;
   --font-body: 'JetBrains Mono', monospace;
   --font-decorative: 'Bonbon', cursive;
+
+  /* Motion, matched to the milkberry-moon theme */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-gentle: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Accessible fonts mode */
@@ -115,6 +119,7 @@
 .reduce-motion *::before,
 .reduce-motion *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
 }
 
@@ -173,7 +178,14 @@ body {
     font-family: var(--font-body);
   }
 
+  /* Four screens wide and slid sideways with a transform. Animating
+     background-position instead repaints the whole screen every frame. */
   .animated-gradient-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 400%;
+    height: 100%;
     background: var(--rainbow-gradient, linear-gradient(
       135deg,
       var(--bg-gradient-start),
@@ -181,21 +193,212 @@ body {
       var(--bg-gradient-end),
       var(--bg-gradient-start)
     ));
-    background-size: 400% 400%;
-    animation: gradient 15s ease-in-out infinite;
+    background-size: 100% 400%;
+    background-position: 0 50%;
+    animation: gradient-pan 15s ease-in-out infinite;
+    will-change: transform;
   }
 }
 
-@keyframes gradient {
-  0% {
-    background-position: 0% 50%;
+@keyframes gradient-pan {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    background-position: 100% 50%;
+    transform: translate3d(-75%, 0, 0);
+  }
+}
+
+/* ---------------------------------------------------------------
+   Motion
+   ---------------------------------------------------------------
+   Only transform and opacity are animated, so the browser can run these off the
+   main thread. .reduce-motion above turns them all off. */
+
+/* Slow float. Set --float-t (time), --float-d (negative delay), --float-x,
+   --float-y, and --float-r per element so neighbors drift on their own rhythm.
+   For a grid, floatRhythm(index) sets them all. */
+.floaty {
+  animation: floaty var(--float-t, 7s) ease-in-out var(--float-d, 0s) infinite;
+  will-change: transform;
+}
+
+@keyframes floaty {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--float-r, 1.5deg) * -1));
+  }
+  50% {
+    transform: translate3d(var(--float-x, 0px), var(--float-y, -10px), 0) rotate(var(--float-r, 1.5deg));
+  }
+}
+
+/* Entrances. --d delays one element. The fill is backwards only, so no transform
+   is left behind once they finish. */
+.page-enter {
+  animation: rise-in 900ms var(--ease-soft) backwards;
+}
+
+.rise-in {
+  animation: rise-in 1200ms var(--ease-soft) var(--d, 0ms) backwards;
+}
+
+.fade-in {
+  animation: fade-in 1200ms var(--ease-gentle) var(--d, 0ms) backwards;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* See TextReveal.jsx. The padding keeps swashes inside the painted gradient. */
+.reveal-letter {
+  animation: fade-in 1100ms var(--ease-gentle) backwards;
+}
+
+.reveal-letter--gradient {
+  display: inline-block;
+  padding: 0.25em 0.12em;
+  margin: -0.25em -0.12em;
+  background: linear-gradient(90deg, var(--from), var(--to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* The stars around page titles, see Sparkle.jsx. They sit still when motion is
+   reduced, since the usual rule would jump them to their faded-out end. */
+body:not(.reduce-motion) .title-sparkle {
+  animation: sparkle-spin 7s linear forwards;
+  transform-origin: 48% 51.25%;
+}
+
+@keyframes sparkle-spin {
+  71% {
+    opacity: 1;
   }
   100% {
-    background-position: 0% 50%;
+    opacity: 0;
+    transform: rotate(504deg);
   }
+}
+
+/* Drifting background decorations, see AnimatedBackground.jsx. */
+.bg-twinkle {
+  animation: bg-twinkle 4s ease-in-out infinite;
+}
+
+.bg-cloud {
+  opacity: 0.3;
+  animation: floaty 9s ease-in-out infinite;
+  --float-y: -20px;
+  --float-r: 3deg;
+}
+
+.bg-heart {
+  opacity: 0.4;
+  animation: bg-heart 7s ease-in-out infinite;
+}
+
+@keyframes bg-twinkle {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes bg-heart {
+  0%, 100% {
+    opacity: 0.4;
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translate3d(0, -20px, 0) rotate(3deg);
+  }
+}
+
+.hover-sparkles {
+  opacity: 0;
+  transition: opacity 500ms var(--ease-gentle);
+}
+
+.hover-sparkles.is-on {
+  opacity: 1;
+  transition-duration: 300ms;
+}
+
+/* ---------------------------------------------------------------
+   Hover
+   ---------------------------------------------------------------
+   Buttons glow instead of growing. .soft-hover is for anything with a
+   background; .soft-hover-icon follows the shape of transparent art. The theme
+   picker creature and the Gallery grow a little instead (.soft-grow). */
+:root {
+  --hover-glow: 0 0 12px 2px rgba(255, 255, 255, 0.6),
+    0 0 22px 5px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+}
+
+.theme-dark {
+  --hover-glow: 0 0 12px 1px rgba(255, 255, 255, 0.2),
+    0 0 22px 5px color-mix(in srgb, var(--accent-primary) 55%, transparent);
+}
+
+.soft-hover {
+  transition: box-shadow 350ms var(--ease-soft), filter 350ms var(--ease-soft);
+}
+
+.soft-hover-icon {
+  transition: filter 350ms var(--ease-soft);
+}
+
+.soft-grow {
+  transition: transform 500ms var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .soft-hover:hover:not(:disabled) {
+    box-shadow: var(--hover-glow);
+    filter: brightness(1.04);
+  }
+
+  .soft-hover-icon:hover {
+    filter: brightness(1.06) drop-shadow(0 0 7px rgba(255, 255, 255, 0.85));
+  }
+
+  .soft-grow:hover {
+    transform: scale(1.06);
+  }
+
+  .nav-tab:not([aria-current]):hover {
+    background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
+  }
+}
+
+.soft-hover:active:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.nav-tab {
+  color: var(--text-primary);
+  transition: background-color 300ms var(--ease-soft);
+}
+
+.nav-tab[aria-current='page'] {
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
 }
 
 @keyframes sparkle {
@@ -273,6 +476,11 @@ body {
 /* Link card gradient border + shine effect */
 .link-card {
   position: relative;
+  transition: filter 350ms var(--ease-soft);
+}
+
+a:hover > .link-card {
+  filter: brightness(1.04);
 }
 
 .link-card::after {
@@ -334,23 +542,13 @@ body {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Compact "adopt" button for the shop grid — reuses the Links-page gradient,
-   scale-on-hover and the shine-slide sweep (see .link-card-shine above). */
+/* Compact "adopt" button for the shop grid: the Links-page gradient and
+   shine-slide sweep (see .link-card-shine above). Pair it with .soft-hover. */
 .adopt-btn {
   position: relative;
   overflow: hidden;
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   color: #fff;
-  transition: transform 0.2s ease-out;
-  will-change: transform;
-}
-
-.adopt-btn:hover {
-  transform: scale(1.05);
-}
-
-.adopt-btn:active {
-  transform: scale(0.98);
 }
 
 .adopt-btn::after {

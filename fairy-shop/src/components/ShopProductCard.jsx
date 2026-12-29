@@ -1,14 +1,15 @@
 // A single product tile for the standard-theme Shop grid: a bobbing transparent
 // image (auto-cycling through extra angles) that opens the fullscreen lightbox,
 // with the name, price, and a Links-styled "+ adopt" button that links to Ko-fi.
-import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
-import { getAssetPath } from '../utils/assetPath';
+import { useEffect, useState } from 'react';
+import { CrossfadeImages } from './CrossfadeImages';
+import { staggerDelay } from '../utils/staggerDelay';
+import { floatRhythm } from '../utils/floatRhythm';
 import { HoverSparkles } from './HoverSparkles';
-import { useProductImages, useImageCycle } from '../hooks/useProductImages';
+import { useProductImages, useImageCycle, gridSize } from '../hooks/useProductImages';
 import { SHOP_URL } from '../shopProducts';
 
-export function ShopProductCard({ product, index, currentTheme, reduceMotion = false, onOpenLightbox }) {
+export function ShopProductCard({ product, index, currentTheme, onOpenLightbox, onImagesFound }) {
   const { gridImages, photoImages } = useProductImages(product.slug, false);
   const cycleIndex = useImageCycle(gridImages.length, index);
   const current = gridImages[cycleIndex];
@@ -18,54 +19,41 @@ export function ShopProductCard({ product, index, currentTheme, reduceMotion = f
   const lightboxImages = current
     ? [current, ...photoImages.filter((img) => img !== current)]
     : photoImages;
+  useEffect(() => onImagesFound(product.slug, photoImages), [onImagesFound, product.slug, photoImages]);
   const [isHovering, setIsHovering] = useState(false);
 
   return (
     <div
-      className="relative group flex flex-col h-full"
+      className="rise-in relative group flex flex-col h-full"
+      style={{ '--d': `${staggerDelay(index, 0.15, 0.08) * 1000}ms` }}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
     >
-      <HoverSparkles currentTheme={currentTheme} index={index} isHovering={isHovering} idKey={product.slug} />
+      <HoverSparkles currentTheme={currentTheme} isHovering={isHovering} />
       {/* Bobbing image — click opens fullscreen */}
-      <motion.button
+      <button
         type="button"
-        className="relative w-full aspect-square mb-2 focus:outline-none"
-        onClick={() => lightboxImages.length && onOpenLightbox(lightboxImages)}
-        animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
-        transition={reduceMotion ? undefined : { duration: 2.6, repeat: Infinity, ease: 'easeInOut', delay: (index % 5) * 0.4 }}
+        className="floaty relative w-full aspect-square mb-2"
+        onClick={() => lightboxImages.length && onOpenLightbox(product.slug, lightboxImages)}
+        style={floatRhythm(index)}
         aria-label={`View ${product.title}`}
       >
-        {/* Soft themed halo behind the transparent — brightens a touch on hover */}
-        {current && (
-          <div
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none transition-opacity duration-300"
-            style={{
-              width: '88%',
-              height: '88%',
-              background:
-                'radial-gradient(circle, var(--accent-primary) 0%, var(--accent-secondary) 45%, transparent 72%)',
-              filter: 'blur(22px)',
-              opacity: isHovering ? 0.5 : 0.32,
-            }}
-          />
-        )}
-        <AnimatePresence>
-          {current && (
-            <motion.img
-              key={current}
-              src={getAssetPath(current)}
-              alt={product.title}
-              className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none drop-shadow-lg"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              draggable={false}
-            />
-          )}
-        </AnimatePresence>
-      </motion.button>
+        {/* Soft themed halo behind the transparent. It holds the image's place
+            while it loads and brightens a little on hover. */}
+        <div
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none"
+          style={{
+            width: '88%',
+            height: '88%',
+            background:
+              'radial-gradient(circle, var(--accent-primary) 0%, var(--accent-secondary) 45%, transparent 72%)',
+            filter: 'blur(22px)',
+            opacity: !current ? 0 : isHovering ? 0.5 : 0.32,
+            transition: 'opacity 900ms var(--ease-gentle)',
+          }}
+        />
+        <CrossfadeImages images={gridImages.map(gridSize)} index={cycleIndex} alt={product.title} className="object-contain drop-shadow-lg" enterDelay={(index % 4) * 120} />
+      </button>
 
       {/* Name (left-aligned) */}
       <h3
@@ -85,7 +73,7 @@ export function ShopProductCard({ product, index, currentTheme, reduceMotion = f
           href={product.kofiUrl || SHOP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="adopt-btn rounded-full px-3 py-1 text-xs font-bonbon tracking-wider whitespace-nowrap"
+          className="adopt-btn soft-hover rounded-full px-3 py-1 text-xs font-bonbon tracking-wider whitespace-nowrap"
         >
           + adopt
         </a>

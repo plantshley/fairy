@@ -184,7 +184,6 @@ const CreaturePictures = ({ form, creature, prefix, onOpenBuilder, sending }) =>
           type="button"
           className="cform-button"
           currentTheme={theme}
-          sparkleId={`build-${creature.id}`}
           onClick={() => onOpenBuilder(creature.id)}
           disabled={sending || form.picturesBusy}
         >
@@ -325,7 +324,7 @@ export const CustomsFormFields = ({ form, currentTheme, onEditCreature }) => {
           </div>
         </fieldset>
 
-        <SparkleButton type="submit" className="cform-submit" currentTheme={currentTheme} sparkleId="customs-submit" disabled={sending || form.picturesBusy}>
+        <SparkleButton type="submit" className="cform-submit" currentTheme={currentTheme} disabled={sending || form.picturesBusy}>
           {sending ? 'sending…' : status === 'failed' ? 'try again' : 'send request'}
         </SparkleButton>
         <div className="cform-actions">
@@ -359,7 +358,7 @@ export const CustomsThanks = ({ currentTheme, onBack }) => {
       <p>After I review and accept your submission, I will contact you with design sketches and a price estimate (^_^)</p>
       <p>Look out for a DM from @kirametki or an email from me ~ 💕</p>
       <p>Thank you! 💖🌷🌈</p>
-      <SparkleButton type="button" className="cform-submit" currentTheme={currentTheme} sparkleId="customs-back" onClick={onBack}>back to links</SparkleButton>
+      <SparkleButton type="button" className="cform-submit" currentTheme={currentTheme} onClick={onBack}>back to links</SparkleButton>
     </div>
   );
 };

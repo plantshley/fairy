@@ -11,6 +11,7 @@ export const CursorSparkles = ({ currentTheme }) => {
     let sparklesEnabled = true;
     let animationRunning = false;
     let lastSpawnTime = 0;
+    let frame = 0;
 
     const stars = [];
     const tinnies = [];
@@ -168,9 +169,10 @@ export const CursorSparkles = ({ currentTheme }) => {
         }
       }
 
-      if (anyAlive || sparklesEnabled) {
+      // Stops once the last sparkle is gone; the next mouse move restarts it.
+      if (anyAlive) {
         animationRunning = true;
-        requestAnimationFrame(animate);
+        frame = requestAnimationFrame(animate);
       } else {
         animationRunning = false;
         ctx.clearRect(0, 0, docW, docH);
@@ -222,7 +224,7 @@ export const CursorSparkles = ({ currentTheme }) => {
 
       if (!animationRunning && isInitialized) {
         animationRunning = true;
-        requestAnimationFrame(animate);
+        frame = requestAnimationFrame(animate);
       }
     }
 
@@ -251,15 +253,11 @@ export const CursorSparkles = ({ currentTheme }) => {
       handleResize();
       window.addEventListener("resize", handleResize);
       document.addEventListener("mousemove", onMouseMove);
-
-      if (sparklesEnabled && !animationRunning) {
-        animationRunning = true;
-        requestAnimationFrame(animate);
-      }
     }
 
     // Cleanup
     return () => {
+      cancelAnimationFrame(frame);
       if (canvas && canvas.parentNode) {
         canvas.parentNode.removeChild(canvas);
       }

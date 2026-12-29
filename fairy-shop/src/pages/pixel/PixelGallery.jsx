@@ -1,4 +1,4 @@
-// Pixel-theme Gallery page. Reuses the real galleryManifest.json + shared
+// Pixel-theme Gallery page. Reuses the shared gallery pieces,
 // categories and the shared GalleryLightbox; only the grid chrome is reskinned.
 import { motion } from 'framer-motion';
 import { useState } from 'react';
@@ -7,8 +7,9 @@ import { pixelPageTransition, pixelItem, pixelTitle, pixelCell } from '../../com
 import { px } from '../../components/pixel/asset';
 import { GalleryLightbox } from '../../components/GalleryLightbox';
 import { categories } from '../../galleryCategories';
-import galleryManifest from '../../galleryManifest.json';
-import { getAssetPath } from '../../utils/assetPath';
+import { CrossfadeImages } from '../../components/CrossfadeImages';
+import { useImageCycle } from '../../hooks/useProductImages';
+import { getGalleryPieces, getGalleryImages } from '../../utils/galleryPieces';
 import { trackEvent } from '../../utils/analytics';
 
 const ACCENT = 'var(--d-plum)';
@@ -19,11 +20,30 @@ const ACCENT = 'var(--d-plum)';
 // the flat white card those used to sit on.
 const THUMB_BG = 'rgba(69, 11, 75, 0.59)';
 
+// One grid spot. A piece with several photos crossfades through them.
+function PixelTile({ piece, index, onOpen }) {
+  const cycleIndex = useImageCycle(piece.images.length, index);
+  return (
+    <motion.button
+      {...pixelCell(index, 0.18)}
+      type="button"
+      aria-label={`View image ${index + 1}`}
+      onClick={() => onOpen(piece.images[cycleIndex])}
+      className="text-left border-none cursor-pointer"
+      style={{ background: THUMB_BG, boxShadow: `inset 0 0 0 3px ${ACCENT}, 5px 5px 0 0 var(--b-lilac)`, padding: 4 }}
+    >
+      <div className="relative" style={{ width: '100%', aspectRatio: '1 / 1', overflow: 'hidden' }}>
+        <CrossfadeImages images={piece.images} index={cycleIndex} className="pixel-img object-cover" loading="lazy" opaque />
+      </div>
+    </motion.button>
+  );
+}
+
 export function PixelGallery({ activeTab, onTabChange, onOpenAccessibility }) {
   const [selectedCategory, setSelectedCategory] = useState(categories[0]);
   const [selectedImage, setSelectedImage] = useState(null);
 
-  const images = galleryManifest[selectedCategory.key] || [];
+  const pieces = getGalleryPieces(selectedCategory.key);
 
   return (
     <motion.div
@@ -84,27 +104,18 @@ export function PixelGallery({ activeTab, onTabChange, onOpenAccessibility }) {
         </motion.div>
 
         {/* image grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
-          {images.map((imagePath, i) => {
-            const src = getAssetPath(`/${imagePath.replace(/ /g, '%20')}`);
-            return (
-              <motion.button
-                key={imagePath}
-                {...pixelCell(i, 0.18)}
-                type="button"
-                onClick={() => {
-                  setSelectedImage(imagePath);
-                  trackEvent('gallery_image_clicked', { category_id: selectedCategory.id, image_path: imagePath, image_index: i });
-                }}
-                className="text-left border-none cursor-pointer"
-                style={{ background: THUMB_BG, boxShadow: `inset 0 0 0 3px ${ACCENT}, 5px 5px 0 0 var(--b-lilac)`, padding: 4 }}
-              >
-                <div style={{ width: '100%', aspectRatio: '1 / 1', overflow: 'hidden' }}>
-                  <img src={src} alt="" loading="lazy" className="pixel-img w-full h-full" style={{ objectFit: 'cover' }} />
-                </div>
-              </motion.button>
-            );
-          })}
+        <div key={selectedCategory.id} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
+          {pieces.map((piece, i) => (
+            <PixelTile
+              key={piece.id}
+              piece={piece}
+              index={i}
+              onOpen={(imagePath) => {
+                setSelectedImage(imagePath);
+                trackEvent('gallery_image_clicked', { category_id: selectedCategory.id, image_path: imagePath, image_index: i });
+              }}
+            />
+          ))}
         </div>
 
         <motion.div {...pixelItem(0.24)}>
@@ -113,7 +124,7 @@ export function PixelGallery({ activeTab, onTabChange, onOpenAccessibility }) {
       </div>
 
       <GalleryLightbox
-        images={images}
+        images={getGalleryImages(selectedCategory.key)}
         currentImage={selectedImage}
         onClose={() => setSelectedImage(null)}
         onSelect={setSelectedImage}

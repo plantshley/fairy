@@ -11,8 +11,9 @@ image sizes — there's a compression script that does it for you.
 
 The `<slug>` comes from the product entry in
 [`src/shopProducts.js`](../../src/shopProducts.js). Filenames are auto-derived from
-it — there is no filesystem scan at runtime; the loader probes for the expected
-names.
+it. `npm run compress-shop` lists every product's images in
+[`src/shopImages.json`](../../src/shopImages.json) and makes the small copies in
+`small/` that the grid shows. Don't edit either one by hand.
 
 ---
 
@@ -38,7 +39,11 @@ names.
    node fairy-shop/scripts/compressShopImages.mjs   # simplest, runs from anywhere
    npm run compress-shop --prefix fairy-shop         # the npm alias, from the root
    ```
-4. Check it in `npm run dev` → `/shop`, then commit.
+4. Check it in `npm run dev` → `/shop`, then commit everything, including
+   `small/` and `src/shopImages.json`.
+
+Run step 3 again whenever you add, replace, rename, or delete a product image.
+Until you do, the shop shows the old one.
 
 ### Extra angles (optional)
 
@@ -51,7 +56,8 @@ product-transparents/<slug>-2.png   product-photos/<slug>-2.jpg
 product-transparents/<slug>-3.png   product-photos/<slug>-3.jpg
 ```
 
-They're auto-detected at runtime (variant `-2`, `-3`, … until the first gap).
+They're picked up by `npm run compress-shop` (variant `-2`, `-3`, … until the
+first gap).
 
 ### Retiring a sold-out product
 
@@ -71,6 +77,9 @@ or `npm run compress-shop --prefix fairy-shop` instead.
 - PNGs → palette-compressed, **transparency preserved**.
 - JPGs → re-encoded at mozjpeg quality 80.
 - Only keeps the new version if it's actually smaller.
+- Makes a 640px WebP copy of each image in `small/` for the grid, and deletes
+  copies of images you've removed.
+- Rewrites `src/shopImages.json`.
 
 **Safe to run anytime:**
 - It only touches files whose name matches a **real product slug** — so it won't
@@ -78,8 +87,8 @@ or `npm run compress-shop --prefix fairy-shop` instead.
 - Files already within 1400px and under the size budget are **skipped**, so
   re-running only compresses newly-dropped big files. It never re-encodes an
   already-optimized image (no cumulative quality loss).
-- Originals are recoverable via git. If one image ends up too soft, restore just
-  that file with `git checkout -- <path>` and re-shoot/re-export it.
+- Images are shrunk in place. Keep the full-size original of a new photo somewhere
+  else, since git only has the versions you've committed.
 
 **Gotcha:** if you drop a photo but haven't added its product to
 `src/shopProducts.js` yet, the script **skips it** (that slug isn't known). Add

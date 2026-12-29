@@ -2,14 +2,14 @@
 // (same source as the standard-theme Shop). Photos come from public/shop/
 // product-photos/; tapping a product opens the shared fullscreen lightbox and
 // the "+ adopt" button links out to the item's Ko-fi page.
-import { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { NavBar, PxButton, Marquee, Slot } from '../../components/pixel/PixelKit';
 import { pixelPageTransition, pixelItem, pixelTitle, pixelCell } from '../../components/pixel/pageTransition';
 import { px } from '../../components/pixel/asset';
 import { GalleryLightbox } from '../../components/GalleryLightbox';
-import { getAssetPath } from '../../utils/assetPath';
-import { useProductImages, useImageCycle } from '../../hooks/useProductImages';
+import { CrossfadeImages } from '../../components/CrossfadeImages';
+import { useProductImages, useImageCycle, useProductLightbox, gridSize } from '../../hooks/useProductImages';
 import { shopProducts, SHOP_CATEGORIES, SHOP_URL } from '../../shopProducts';
 // Side-effect import: registers the <pixel-canvas> web component (hover shimmer,
 // same effect as the pixel Links page).
@@ -85,11 +85,11 @@ const buildIconMap = (slugs) => {
 const ICON_MAP = buildIconMap(shopProducts.map((p) => p.slug));
 const iconForSlug = (slug) => ICON_MAP[slug] || FAV_ICONS[0];
 
-function PixelProductCard({ product, index, onOpenLightbox }) {
+function PixelProductCard({ product, index, onOpenLightbox, onImagesFound }) {
   const { gridImages, photoImages } = useProductImages(product.slug, true);
   const cycleIndex = useImageCycle(gridImages.length, index);
-  const current = gridImages[cycleIndex];
   const lightboxImages = photoImages.length ? photoImages : gridImages;
+  useEffect(() => onImagesFound(product.slug, photoImages), [onImagesFound, product.slug, photoImages]);
   const [liked, setLiked] = useState(() => {
     try {
       return localStorage.getItem(favKey(product.slug)) === '1';
@@ -126,29 +126,13 @@ function PixelProductCard({ product, index, onOpenLightbox }) {
       />
       <button
         type="button"
-        onClick={() => lightboxImages.length && onOpenLightbox(lightboxImages)}
+        onClick={() => lightboxImages.length && onOpenLightbox(product.slug, lightboxImages)}
         aria-label={`View ${product.title}`}
         className="relative z-[1] block w-full aspect-square mb-2.5 p-0 bg-transparent overflow-hidden"
         style={{ border: 'none', cursor: lightboxImages.length ? 'pointer' : 'default' }}
       >
-        {current ? (
-          <AnimatePresence>
-            <motion.img
-              key={current}
-              src={getAssetPath(current)}
-              alt={product.title}
-              className="pixel-img absolute inset-0 w-full h-full"
-              style={{ objectFit: 'cover', display: 'block' }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6, ease: 'easeInOut' }}
-              draggable={false}
-            />
-          </AnimatePresence>
-        ) : (
-          <Slot label={product.title} w="100%" h="100%" bg={SLOT_TINTS[index % SLOT_TINTS.length]} fg={ACCENT} />
-        )}
+        <Slot label={product.title} w="100%" h="100%" bg={SLOT_TINTS[index % SLOT_TINTS.length]} fg={ACCENT} />
+        <CrossfadeImages images={gridImages.map(gridSize)} index={cycleIndex} alt={product.title} className="pixel-img object-cover" opaque />
       </button>
       {/* Favorite heart — its own button (not nested in the image button) so a tap
           toggles it without opening the lightbox. When favorited the outline ♡ swaps
@@ -200,8 +184,7 @@ function PixelProductCard({ product, index, onOpenLightbox }) {
 
 export function PixelShop({ activeTab, onTabChange, onOpenAccessibility }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [lightboxImages, setLightboxImages] = useState([]);
-  const [lightboxImage, setLightboxImage] = useState(null);
+  const lightbox = useProductLightbox();
 
   const pills = useMemo(
     () => [
@@ -218,11 +201,6 @@ export function PixelShop({ activeTab, onTabChange, onOpenAccessibility }) {
         : shopProducts.filter((p) => p.category === selectedCategory),
     [selectedCategory]
   );
-
-  const openLightbox = (images) => {
-    setLightboxImages(images);
-    setLightboxImage(images[0]);
-  };
 
   return (
     <motion.div className="bgD relative w-full min-h-dvh overflow-hidden" {...pixelPageTransition}>
@@ -301,7 +279,7 @@ export function PixelShop({ activeTab, onTabChange, onOpenAccessibility }) {
             them — half the grid animating, half not. */}
         <div key={selectedCategory} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 auto-rows-fr gap-3 sm:gap-4 max-w-5xl mx-auto">
           {filtered.map((product, i) => (
-            <PixelProductCard key={product.slug} product={product} index={i} onOpenLightbox={openLightbox} />
+            <PixelProductCard key={product.slug} product={product} index={i} onOpenLightbox={lightbox.open} onImagesFound={lightbox.addImages} />
           ))}
         </div>
 
@@ -321,10 +299,10 @@ export function PixelShop({ activeTab, onTabChange, onOpenAccessibility }) {
       </div>
 
       <GalleryLightbox
-        images={lightboxImages}
-        currentImage={lightboxImage}
-        onClose={() => setLightboxImage(null)}
-        onSelect={setLightboxImage}
+        images={lightbox.images}
+        currentImage={lightbox.image}
+        onClose={lightbox.close}
+        onSelect={lightbox.select}
       />
     </motion.div>
   );

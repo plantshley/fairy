@@ -12,8 +12,9 @@
 // ─── Image naming (auto-derived from `slug`) ──────────────────────────────────
 //  • Transparent (non-pixel themes) : public/shop/product-transparents/<slug>.png
 //  • Photo (pixel theme + fullscreen): public/shop/product-photos/<slug>.jpg
-//  • Extra angles : add <slug>-2.png / <slug>-3.png (or -2.jpg ...). They are
-//    auto-detected at runtime and cycle in the grid — no code change needed.
+//  • Extra angles : add <slug>-2.png / <slug>-3.png (or -2.jpg ...). They
+//    cycle in the grid.
+//  • Run `npm run compress-shop` after adding or changing any image.
 //  • A product with no transparent falls back to its photo in the grid.
 
 export const SHOP_URL = 'https://ko-fi.com/kirametki/shop';
