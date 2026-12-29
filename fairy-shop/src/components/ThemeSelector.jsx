@@ -181,7 +181,8 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
                     <button
                       key={theme.id}
                       type="button"
-                      className={`soft-hover w-full px-4 py-1.5 rounded-2xl overflow-hidden relative min-h-[4.25rem] sm:min-h-20 flex items-center justify-center ${theme.layout === 'pixel' ? 'sm:col-span-2' : ''}`}
+                      aria-pressed={currentTheme.id === theme.id}
+                      className={`sheen-hover w-full px-4 py-1.5 rounded-2xl min-h-[4.25rem] sm:min-h-20 flex items-center justify-center ${theme.layout === 'pixel' ? 'sm:col-span-2' : ''}`}
                       style={{
                         border: currentTheme.id === theme.id ? `3px solid ${theme.colors.accentPrimary}` : 'none',
                         background: theme.id === 'glitterGroovyRainbow'
@@ -208,16 +209,13 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
                           {theme.emojis.join(' ')}
                         </div>
                       </div>
-                      {currentTheme.id === theme.id && (
-                        <span className="absolute top-1.5 right-2 text-base">💖</span>
-                      )}
                     </button>
                   ))}
                 </div>
 
                 <button
                   type="button"
-                  className="soft-hover mt-6 w-full py-2 px-4 rounded-full font-medium"
+                  className="sheen-hover mt-6 w-full py-2 px-4 rounded-full font-medium"
                   style={{
                     background: 'var(--accent-primary)',
                     color: 'white',

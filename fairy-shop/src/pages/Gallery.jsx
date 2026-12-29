@@ -181,12 +181,13 @@ export const Gallery = ({ currentTheme }) => {
         className="page-enter w-full min-h-dvh flex flex-col items-center p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"
         {...pageExit}
       >
-        {/* Header with back button. The side padding clears the music button,
-            which is fixed in the corner below lg. */}
-        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-3 px-9 sm:px-7 lg:px-0">
+        {/* Back button centered over the title on phones, beside it from sm up.
+            The side padding there clears the music button, which is fixed in the
+            corner below lg. */}
+        <div className="w-full max-w-7xl mb-4 sm:mb-6 flex flex-col sm:flex-row items-center sm:justify-between gap-y-3 sm:px-7 lg:px-0">
           <button
             type="button"
-            className="soft-grow flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-sm sm:text-lg"
+            className="soft-hover flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-sm sm:text-lg"
             style={{
               background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
               color: 'white',
@@ -196,12 +197,11 @@ export const Gallery = ({ currentTheme }) => {
             ← back
           </button>
 
-          {/* On phones the title gets its own row, so the decorations fit. */}
-          <h1 className="font-kalnia text-2xl md:text-3xl text-center w-full order-last sm:order-none sm:w-auto">
+          <h1 className="font-kalnia text-2xl md:text-3xl text-center">
             <TextReveal key={selectedCategory.id} text={`${decoLeft} ${selectedCategory.name} ${decoRight}`} gradient delay={150} />
           </h1>
 
-          <div className="w-16 sm:w-24" /> {/* Spacer for centering */}
+          <div className="hidden sm:block w-24" /> {/* Spacer for centering */}
         </div>
 
         {/* Category navigation tabs */}
@@ -210,7 +210,7 @@ export const Gallery = ({ currentTheme }) => {
             <button
               key={cat.id}
               type="button"
-              className="soft-grow px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm"
+              className="soft-hover px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full font-bonbon tracking-wider text-xs sm:text-sm"
               style={{
                 background: selectedCategory.id === cat.id
                   ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
