@@ -8,6 +8,8 @@ import {
 } from '../../components/pixel/PixelKit';
 import { pixelPageTransition, pixelItem, pixelTitle } from '../../components/pixel/pageTransition';
 import { px } from '../../components/pixel/asset';
+// Side-effect import: registers the <pixel-canvas> web component (hover shimmer).
+import '../../components/pixel/pixelCanvas';
 import { themes } from '../../themes';
 import { trackEvent } from '../../utils/analytics';
 
@@ -186,6 +188,9 @@ const ACTIONS = [
   { label: 'follow links', sub: 'where else i live', bg: 'var(--b-cyan)', icon: 'shooting-stars.gif', tab: 'links' },
 ];
 
+// Pale sparks, so they show on all four button colors.
+const SHIMMER = '#ffffff,#fff3a8,#ffd1ec,#d9fbff';
+
 // Theme-picker chips, generated from the real theme registry so every theme is
 // selectable here (swatches pulled straight from each theme's palette).
 const PICKER = Object.values(themes).map((t) => ({
@@ -194,6 +199,11 @@ const PICKER = Object.values(themes).map((t) => ({
   // is unnecessary — just lowercase the display name).
   label: t.name.toLowerCase(),
   swatch: [t.colors.bgGradientStart, t.colors.bgGradientMid, t.colors.accentSecondary].filter(Boolean),
+  // Hovering a chip previews its theme's colors.
+  glow: t.colors.accentPrimary,
+  shimmer: t.id === 'glitterGroovyRainbow'
+    ? '#ff3399,#ff9933,#ffdd00,#00d4ff,#aa66ff'
+    : [t.colors.accentPrimary, t.colors.accentSecondary, t.colors.bgGradientMid].filter(Boolean).join(','),
 }));
 
 export function PixelHome({ currentTheme, activeTab, onTabChange, onThemeChange, onOpenAccessibility }) {
@@ -247,6 +257,8 @@ export function PixelHome({ currentTheme, activeTab, onTabChange, onThemeChange,
                     key={t.id}
                     label={t.label}
                     swatch={t.swatch}
+                    glow={t.glow}
+                    shimmer={t.shimmer}
                     accent={ACCENT}
                     active={currentTheme?.id === t.id}
                     onClick={() => themes[t.id] && onThemeChange?.(themes[t.id])}
@@ -270,13 +282,14 @@ export function PixelHome({ currentTheme, activeTab, onTabChange, onThemeChange,
                   key={b.tab}
                   type="button"
                   onClick={() => onTabChange?.(b.tab)}
-                  className="flex items-center gap-2.5 text-left border-none cursor-pointer"
-                  style={{ background: b.bg, boxShadow: `inset 0 0 0 3px ${ACCENT}, 4px 4px 0 0 ${ACCENT}`, padding: '8px 12px' }}
+                  className="px-action relative flex items-center gap-2.5 text-left border-none cursor-pointer"
+                  style={{ background: b.bg, padding: '8px 12px' }}
                 >
-                  <div className="grid place-items-center flex-shrink-0" style={{ width: 38, height: 38, background: '#fff', boxShadow: `inset 0 0 0 2px ${ACCENT}` }}>
+                  <pixel-canvas class="pixel-deco px-shimmer" data-colors={SHIMMER} data-gap="6" data-speed="35" />
+                  <div className="relative grid place-items-center flex-shrink-0" style={{ width: 38, height: 38, background: '#fff', boxShadow: `inset 0 0 0 2px ${ACCENT}` }}>
                     <img src={px(`icons/${b.icon}`)} alt="" className="pixel-img" style={{ width: 28, height: 28, objectFit: 'contain' }} />
                   </div>
-                  <div className="min-w-0">
+                  <div className="relative min-w-0">
                     <div className="font-rainy" style={{ fontSize: 26, color: '#fff', lineHeight: 1, textShadow: `1px 1px 0 ${ACCENT}` }}>{b.label}</div>
                     <div className="font-pixel" style={{ fontSize: 10, color: '#fff', marginTop: 3, opacity: 0.95, textShadow: `1px 1px 0 ${ACCENT}` }}>{b.sub}</div>
                   </div>

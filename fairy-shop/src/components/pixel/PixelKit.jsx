@@ -4,6 +4,7 @@
 // Purely-decorative animated GIFs carry the `pixel-deco` class so the
 // high-contrast / reduce-motion a11y toggles can drop them (see pixel.css).
 import { px } from './asset';
+import './pixelCanvas';
 import { useBackgroundMusic } from '../../hooks/useBackgroundMusic';
 
 // ---------------------------------------------------------------
@@ -144,15 +145,20 @@ export function Marquee({ children, speed = 40, style, className = '' }) {
 }
 
 // ---------------------------------------------------------------
-//  Theme chip — mini swatch button
+//  Theme chip — mini swatch button. Hovering it plays a shimmer in the theme's
+//  colors (`shimmer`, comma-separated) and lifts it on a `glow` colored shadow.
 // ---------------------------------------------------------------
-export function ThemeChip({ active, label, swatch, onClick, accent }) {
+export function ThemeChip({ active, label, swatch, onClick, accent, glow, shimmer }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="font-pixel"
+      aria-pressed={active}
+      className="theme-chip font-pixel"
       style={{
+        '--chip-accent': accent,
+        '--chip-glow': glow,
+        position: 'relative',
         background: '#fff',
         padding: '6px 10px 6px 6px',
         display: 'inline-flex',
@@ -162,19 +168,17 @@ export function ThemeChip({ active, label, swatch, onClick, accent }) {
         color: accent,
         cursor: 'pointer',
         border: 'none',
-        boxShadow: active
-          ? `inset 0 0 0 2px ${accent}, 3px 3px 0 0 ${accent}`
-          : `inset 0 0 0 2px ${accent}`,
         textTransform: 'lowercase',
         letterSpacing: '0.04em',
       }}
     >
-      <span style={{ display: 'inline-flex', gap: 0 }}>
+      {shimmer && <pixel-canvas class="pixel-deco px-shimmer" data-colors={shimmer} data-gap="6" data-speed="35" />}
+      <span style={{ display: 'inline-flex', gap: 0, position: 'relative' }}>
         {swatch.map((c, i) => (
           <span key={i} style={{ width: 10, height: 14, background: c, display: 'inline-block' }} />
         ))}
       </span>
-      <span>{label}</span>
+      <span className="relative">{label}</span>
     </button>
   );
 }
