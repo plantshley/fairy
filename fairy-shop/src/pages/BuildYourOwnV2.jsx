@@ -582,6 +582,9 @@ const BodyImage = ({ body, x, y, onClick, stageSize, bodySizeMultiplier, attache
 };
 
 // Individual draggable SVG image component with color filter
+// Name of the invisible box that catches clicks on a part.
+const PART_HIT_AREA = 'part-hit-area';
+
 const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stageSize, stageScale, stagePosition, currentTheme, onTransformStart, onDragStart, locked, attachedLines = EMPTY_LINES, onTargetChange, viewGestureRef }) => {
   const shapeRef = useRef();
   const trRef = useRef();
@@ -879,6 +882,7 @@ const DraggableImage = ({ object, isSelected, onSelect, onChange, onDelete, stag
       >
         {/* Invisible hit area for easier mobile selection */}
         <Rect
+          name={PART_HIT_AREA}
           x={0}
           y={0}
           width={croppedDimensions.width + (bufferSize * 2)}
@@ -1054,6 +1058,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const brushSizeUpdateRef = useRef(null);
   // Ref to track touch/mouse down position to distinguish tap from scroll
   const mouseDownPos = useRef(null);
+  // Tapping one part repeatedly while drawing looks like trying to select it, so
+  // a note says why that isn't working. drawHint is where it goes: { x, y, below }.
+  const lastPartTapRef = useRef(null);
+  const [drawHint, setDrawHint] = useState(null);
+  useEffect(() => {
+    if (!drawHint) return;
+    const timer = setTimeout(() => setDrawHint(null), 4000);
+    return () => clearTimeout(timer);
+  }, [drawHint]);
   const [trashImage] = useImage(getAssetPath('/trash.png'));
   const [visualisImage] = useImage(getAssetPath('/visualis.webp'));
   const [undoImage] = useImage(getAssetPath('/icons/refresh-data.png'));
@@ -2006,7 +2019,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     // Track mouse/touch down position
     const stage = e.target.getStage();
     const pos = stage.getPointerPosition();
-    mouseDownPos.current = { x: pos.x, y: pos.y, time: Date.now() };
+    mouseDownPos.current = { x: pos.x, y: pos.y, time: Date.now(), onPart: e.target.name() === PART_HIT_AREA };
 
     // Check if clicking on the undo button (let it handle its own click)
     const clickedNode = e.target;
@@ -2169,6 +2182,28 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     }));
   };
 
+  // Shows the note on the second quick tap in the same spot on a part. Dots drawn
+  // in different spots don't count, and neither does dabbing with the eraser.
+  const checkForSelectAttempt = (stage) => {
+    const down = mouseDownPos.current;
+    const previous = lastPartTapRef.current;
+    lastPartTapRef.current = null;
+    if (!down?.onPart || eraserMode || viewGestureRef.current) return;
+
+    const pos = stage.getPointerPosition();
+    const now = Date.now();
+    if (now - down.time > 300 || Math.hypot(pos.x - down.x, pos.y - down.y) > 8) return;
+    lastPartTapRef.current = { x: pos.x, y: pos.y, time: now };
+    if (!previous || now - previous.time > 2000 || Math.hypot(pos.x - previous.x, pos.y - previous.y) > 25) return;
+
+    const canvas = stage.container().getBoundingClientRect();
+    const panel = containerRef.current.getBoundingClientRect();
+    const x = canvas.left - panel.left + pos.x;
+    const y = canvas.top - panel.top + pos.y;
+    const halfWidth = 120;
+    setDrawHint({ x: Math.max(halfWidth, Math.min(x, panel.width - halfWidth)), y, below: y < 150 });
+  };
+
   const handleMouseUp = (e) => {
     // Prevent default touch behavior to avoid scrolling
     if (e.evt && e.evt.type && e.evt.type.startsWith('touch')) {
@@ -2179,6 +2214,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (mouseDownPos.current && mouseDownPos.current.touchTimeout) {
       clearTimeout(mouseDownPos.current.touchTimeout);
     }
+
+    if (freeDrawMode) checkForSelectAttempt(e.target.getStage());
 
     // Smooth the completed stroke (every line it spans) if we were drawing
     if (isDrawing) {
@@ -3554,6 +3591,29 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                 </Group>
               </Layer>
             </Stage>
+          </div>
+
+          <div role="status">
+            <AnimatePresence>
+              {freeDrawMode && drawHint && (
+                <motion.p
+                  className="absolute z-10 w-56 -ml-28 px-3 py-2 rounded-xl border-2 text-center text-sm shadow-lg pointer-events-none"
+                  style={{
+                    left: drawHint.x,
+                    ...(drawHint.below ? { top: drawHint.y + 28 } : { bottom: `calc(100% - ${drawHint.y - 20}px)` }),
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--accent-primary)',
+                    backgroundColor: currentTheme?.isDark ? '#2a1035' : '#ffffff',
+                  }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  drawing is on. turn it off to select objects.
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
 
           {!selectedBody && placedObjects.length === 0 && lines.length === 0 && (

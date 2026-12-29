@@ -754,15 +754,16 @@ body.theme-cursor-active * {
   cursor: none !important;
 }
 
-/* The decoration before each build panel heading, colored like the ones on the customs form. */
-.panel-deco { margin-inline: 0 0.4em; font-weight: 400; color: var(--accent-primary); }
-.panel-deco:last-child:not(:first-child) { margin-inline: 0.4em 0; }
-.theme-dark .panel-deco { color: var(--sparkle-color); }
-.theme-pixel .panel-deco { color: var(--d-pink-3); }
-.high-contrast .panel-deco { display: none; }
+/* The decoration around build panel headings and in the contest pop-up, colored like
+   the ones on the customs form. */
+.single-deco { margin-inline: 0 0.4em; font-weight: 400; color: var(--accent-primary); }
+.single-deco:last-child:not(:first-child) { margin-inline: 0.4em 0; }
+.theme-dark .single-deco { color: var(--sparkle-color); }
+.theme-pixel .single-deco { color: var(--d-pink-3); }
+.high-contrast .single-deco { display: none; }
 
 /* The build page and its pop-ups. Buttons don't inherit this on their own, and text
-   people type keeps its capitals. */
+   people type and .keep-case text keep their capitals. */
 .lowercase-ui,
 .lowercase-ui button { text-transform: lowercase; }
-.lowercase-ui :is(input, textarea) { text-transform: none; }
+.lowercase-ui :is(input, textarea, .keep-case) { text-transform: none; }

@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import { CONTEST_RULES, CONTEST_TITLE } from '../contestConfig';
 import { blobToBase64, createSubmissionId, sendSubmission } from '../utils/customsApi';
 import { trackEvent } from '../utils/analytics';
+import { SparkleButton } from './customs/SparkleButton';
+import { SingleDeco } from './SingleDeco';
 import '../styles/customs.css';
 
 const HANDLE_KEY = 'fairy-contest-handle';
@@ -131,7 +133,9 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
           </div>
         ) : (
           <form className="cform" onSubmit={submit} noValidate aria-busy={sending}>
-            <h2 id="contest-title" className="text-lg font-bold text-center">{CONTEST_TITLE}</h2>
+            <h2 id="contest-title" className="text-lg font-bold text-center">
+              <SingleDeco theme={theme} />{CONTEST_TITLE}<SingleDeco theme={theme} />
+            </h2>
             <img
               src={design.url}
               alt="Your design"
@@ -150,11 +154,11 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
 
             <details>
               <summary className="cursor-pointer font-semibold mb-2">Contest rules</summary>
-              <ul className="cform-rules">
+              <ul className="cform-rules keep-case">
                 {CONTEST_RULES.map((rule) => <li key={rule}>{rule}</li>)}
               </ul>
             </details>
-            <label className="cform-choice">
+            <label className="cform-choice keep-case">
               <input type="checkbox" checked={agreed} aria-required="true" onChange={(e) => edit(setAgreed)(e.target.checked)} />
               I agree to the rules, and @kirametki can post my design and handle publicly for voting
             </label>
@@ -164,8 +168,10 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
             </div>
 
             <div id="contest-error" role="alert">{error && <p className="cform-error">{error}</p>}</div>
-            <button type="submit" className="cform-submit" disabled={sending}>{sending ? 'Sending…' : 'Enter this design'}</button>
-            <button type="button" className="cform-button" onClick={onClose} disabled={sending}>Cancel</button>
+            <SparkleButton type="submit" className="cform-submit cform-long" currentTheme={theme} disabled={sending}>
+              <SingleDeco theme={theme} n={1} />{sending ? 'Sending…' : 'Enter this design'}<SingleDeco theme={theme} n={1} />
+            </SparkleButton>
+            <button type="button" className="cform-button cform-quiet" onClick={onClose} disabled={sending}>Cancel</button>
           </form>
         )}
       </div>

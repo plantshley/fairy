@@ -239,6 +239,7 @@
 @media (max-width: 400px) {
   .cform .cform-submit .cform-deco { margin-inline: 0.4em; font-size: 0.65em; }
 }
+.cform .cform-submit .single-deco { color: inherit; }
 .cform .cform-submit:hover:not(:disabled),
 .cform .cform-button:hover:not(:disabled) { text-shadow: var(--text-glow); }
 .cform .cform-sparkle button:hover:not(:disabled) { text-shadow: none; } /* The stars are enough. */
@@ -279,8 +280,14 @@
 .theme-pixel .cform .cform-button { border: 2px solid var(--d-plum); box-shadow: 3px 3px 0 0 var(--d-plum); }
 /* Capitals-only Silkscreen isn't used for this one. */
 .theme-pixel .cform .cform-sparkle .cform-submit { font-family: var(--font-rainy); font-size: 1.6rem; }
+/* The contest's button text is longer, and its pop-up is narrower than the form. */
+@media (max-width: 400px) {
+  .cform .cform-sparkle .cform-submit.cform-long { font-size: 1.1rem; }
+  .theme-pixel .cform .cform-sparkle .cform-submit.cform-long { font-size: 1.25rem; }
+}
 /* The readable font runs much wider. */
 .accessible-fonts .cform .cform-sparkle .cform-submit { font-size: 1rem; letter-spacing: 0; }
+.accessible-fonts .cform .cform-sparkle .cform-submit.cform-long { font-size: 0.9rem; }
 /* Pressed in a little on hover, like .pxbtn. */
 .theme-pixel .cform .cform-quiet { transition: transform 0.08s, box-shadow 0.08s; }
 .theme-pixel .cform .cform-quiet:hover:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 0 var(--d-plum); }
