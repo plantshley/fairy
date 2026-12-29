@@ -10,6 +10,10 @@ import { SparkleButton } from './customs/SparkleButton';
 import { SingleDeco } from './SingleDeco';
 import '../styles/customs.css';
 
+// The pop-up is lowercase, apart from the name Instagram.
+const keepInstagram = (text) =>
+  text.split(/(Instagram)/).map((part, i) => (i % 2 ? <span key={i} className="keep-case">{part}</span> : part));
+
 const HANDLE_KEY = 'fairy-contest-handle';
 
 const loadHandle = () => {
@@ -144,7 +148,7 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
             />
 
             <div className="cform-field">
-              <label htmlFor="contest-handle" className="cform-label">Instagram handle<span className="cform-required" aria-hidden="true"> *</span></label>
+              <label htmlFor="contest-handle" className="cform-label">{keepInstagram('Instagram handle')}<span className="cform-required" aria-hidden="true"> *</span></label>
               <input id="contest-handle" type="text" className="cform-input" value={handle} maxLength={100} placeholder="@yourname" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-required="true" aria-describedby="contest-error" onChange={(e) => edit(setHandle)(e.target.value)} />
             </div>
             <div className="cform-field">
@@ -167,7 +171,7 @@ export const ContestEntryModal = ({ design, theme, onClose }) => {
               <label>Leave this blank<input type="text" name="leave_blank" tabIndex={-1} autoComplete="off" /></label>
             </div>
 
-            <div id="contest-error" role="alert">{error && <p className="cform-error">{error}</p>}</div>
+            <div id="contest-error" role="alert">{error && <p className="cform-error">{keepInstagram(error)}</p>}</div>
             <SparkleButton type="submit" className="cform-submit cform-long" currentTheme={theme} disabled={sending}>
               <SingleDeco theme={theme} n={1} />{sending ? 'Sending…' : 'Enter this design'}<SingleDeco theme={theme} n={1} />
             </SparkleButton>
