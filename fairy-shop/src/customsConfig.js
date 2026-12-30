@@ -16,19 +16,22 @@ export const MAX_TOTAL_BYTES = 15 * 1024 * 1024;
 export const IMAGE_MAX_EDGE = 1600;
 
 const examples = (slug) => [1, 2, 3].map((n) => getAssetPath(`/customs/${slug}-${n}.webp`));
+const drawing = (slug) => getAssetPath(`/customs/body-${slug}.webp`);
 
 // builderIds: matching body ids from the Build page (see bodyTypes in BuildYourOwnV2.jsx).
+// drawing: a small, cropped copy of that body's SVG. Kirapillar isn't on the Build
+// page, so its drawing was made for the form.
 export const BODY_SHAPES = [
-  { value: 'Impy Friend', builderIds: ['imp'], examples: examples('impy') },
-  { value: 'Lovely Friend', builderIds: ['lovely'], examples: examples('lovely') },
-  { value: 'Harpy Friend', builderIds: ['harpy'], examples: examples('harpy') },
-  { value: 'Griffon Friend', builderIds: ['griffon'], examples: examples('griffon') },
-  { value: 'Tenshi Friend', builderIds: ['tenshi-point', 'tenshi-round'], examples: examples('tenshi') },
-  { value: 'Kirarin Friend', builderIds: ['kirarin'], examples: examples('kirarin') },
-  { value: 'Sylph Friend', builderIds: ['sylph'], examples: examples('sylph') },
-  { value: 'Toodie Frootie Friend', builderIds: ['frootie'], examples: examples('toodie') },
-  { value: 'Kirapillar Friend', builderIds: [], examples: examples('kirapillar') },
-  { value: 'Other', label: 'Other (please describe)', builderIds: [], examples: [] },
+  { value: 'Impy Friend', builderIds: ['imp'], drawing: drawing('impy'), examples: examples('impy') },
+  { value: 'Lovely Friend', builderIds: ['lovely'], drawing: drawing('lovely'), examples: examples('lovely') },
+  { value: 'Harpy Friend', builderIds: ['harpy'], drawing: drawing('harpy'), examples: examples('harpy') },
+  { value: 'Griffon Friend', builderIds: ['griffon'], drawing: drawing('griffon'), examples: examples('griffon') },
+  { value: 'Tenshi Friend', builderIds: ['tenshi-point', 'tenshi-round'], drawing: drawing('tenshi'), examples: examples('tenshi') },
+  { value: 'Kirarin Friend', builderIds: ['kirarin'], drawing: drawing('kirarin'), examples: examples('kirarin') },
+  { value: 'Sylph Friend', builderIds: ['sylph'], drawing: drawing('sylph'), examples: examples('sylph') },
+  { value: 'Toodie Frootie Friend', builderIds: ['frootie'], drawing: drawing('toodie'), examples: examples('toodie') },
+  { value: 'Kirapillar Friend', builderIds: [], drawing: drawing('kirapillar'), examples: examples('kirapillar') },
+  { value: 'Other', builderIds: [], examples: [] },
 ];
 
 export const SIZES = ['Small', 'Small with Keychain', 'Medium', 'Large', 'Any size'];

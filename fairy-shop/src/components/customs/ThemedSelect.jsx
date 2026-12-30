@@ -13,7 +13,6 @@ export const ThemedSelect = ({ id, name, value, options, onSelect, className, pl
   const moved = useRef(false); // Whether they highlighted an option with the keyboard
 
   const selected = options.findIndex((option) => option.value === value);
-  const labelOf = (option) => option.label ?? option.value;
 
   const show = (index = Math.max(selected, 0)) => {
     moved.current = false;
@@ -34,7 +33,7 @@ export const ThemedSelect = ({ id, name, value, options, onSelect, className, pl
     const now = Date.now();
     const text = (now - typed.current.at > TYPE_AHEAD_MS ? '' : typed.current.text) + key.toLowerCase();
     typed.current = { text, at: now };
-    const match = options.findIndex((option) => labelOf(option).toLowerCase().startsWith(text));
+    const match = options.findIndex((option) => option.value.toLowerCase().startsWith(text));
     if (match === -1) return;
     show(match);
     moved.current = true;
@@ -104,7 +103,7 @@ export const ThemedSelect = ({ id, name, value, options, onSelect, className, pl
         {...aria}
       >
         <span className={selected === -1 ? 'cform-select-empty' : undefined}>
-          {selected === -1 ? placeholder : labelOf(options[selected])}
+          {selected === -1 ? placeholder : options[selected].value}
         </span>
         <span className="cform-select-arrow" aria-hidden="true">♡</span>
       </button>
@@ -121,7 +120,7 @@ export const ThemedSelect = ({ id, name, value, options, onSelect, className, pl
               onMouseMove={() => i !== active && setActive(i)}
               onClick={() => choose(i)}
             >
-              {labelOf(option)}
+              {option.value}
             </li>
           ))}
         </ul>

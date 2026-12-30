@@ -164,6 +164,52 @@
 .cform-picked-dot { width: 0.9rem; height: 0.9rem; border-radius: 999px; border: 1px solid rgba(90, 40, 100, 0.35); }
 .cform-picked button { width: 1.5rem; height: 1.5rem; line-height: 1; }
 
+/* Body shapes: three across with "Other" as a bar below, or two rows of five. */
+.cform-bodies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.cform-body-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.5rem 0.35rem;
+  border: 2px solid var(--accent-secondary);
+  border-radius: var(--cform-radius);
+  background: var(--cform-surface);
+  box-shadow: var(--no-tint);
+  text-align: center;
+  cursor: pointer;
+  transition: box-shadow 350ms var(--ease-soft);
+}
+.cform .cform-body-tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cform-body-tile img { width: 100%; max-width: 6.5rem; height: auto; aspect-ratio: 1; }
+/* Shrinks on narrow phones, so the longest name fits. */
+.cform-body-name { margin-inline: -0.25rem; font-size: clamp(0.6rem, 3vw, 0.8rem); font-weight: 600; line-height: 1.2; }
+.accessible-fonts .cform-body-name { font-size: 0.8rem; }
+.cform-body-other { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.cform-body-tile:last-child { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 0.6rem; }
+@media (min-width: 640px) {
+  .cform-bodies { grid-template-columns: repeat(5, 1fr); }
+  .cform-body-tile:last-child { grid-column: auto; flex-direction: column; justify-content: flex-start; gap: 0.3rem; }
+  .cform-body-tile:last-child .cform-body-other { width: 100%; max-width: 6.5rem; aspect-ratio: 1; display: grid; place-items: center; font-size: 2.5rem; }
+}
+@media (hover: hover) {
+  .cform-body-tile:hover:not(:has(:checked, :disabled)) { box-shadow: var(--hover-tint); }
+}
+.cform-body-tile:has(:checked) {
+  border-color: var(--text-primary);
+  background: linear-gradient(var(--cform-tint), var(--cform-tint)), var(--cform-gradient);
+  color: var(--cform-button-text);
+}
+.cform-body-tile:has(:checked)::after { content: '♡' / ''; position: absolute; top: 0.15rem; right: 0.45rem; line-height: 1.2; }
+.cform-body-tile:has(:focus-visible) { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+.cform [aria-invalid='true'] .cform-body-tile { border-color: var(--cform-error); }
+/* Not an outline, which would hide the keyboard focus one. */
+.high-contrast .cform-body-tile:has(:checked) { box-shadow: inset 0 0 0 3px var(--accent-primary); }
+.cform-body-tile:has(:disabled) { opacity: 0.6; }
+.cform .cform-body-tile input:disabled { cursor: default; }
+
 .cform-examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .cform-examples img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--cform-radius); }
 
@@ -288,6 +334,7 @@
 /* The readable font runs much wider. */
 .accessible-fonts .cform .cform-sparkle .cform-submit { font-size: 1rem; letter-spacing: 0; }
 .accessible-fonts .cform .cform-sparkle .cform-submit.cform-long { font-size: 0.9rem; }
+.theme-pixel:not(.accessible-fonts) .cform-body-name { font-family: var(--font-rainy); font-size: clamp(0.85rem, 4.4vw, 1.1rem); line-height: 1; text-transform: lowercase; }
 /* Pressed in a little on hover, like .pxbtn. */
 .theme-pixel .cform .cform-quiet { transition: transform 0.08s, box-shadow 0.08s; }
 .theme-pixel .cform .cform-quiet:hover:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 0 var(--d-plum); }
@@ -295,6 +342,7 @@
 .theme-pixel .cform-deco { font-family: var(--font-body); color: var(--d-pink-3); }
 .theme-pixel .cform .cform-options,
 .theme-pixel .cform-creature.is-card,
+.theme-pixel .cform-body-tile,
 .theme-pixel .cform .cform-stepper button,
 .theme-pixel .cform-picked li { border-color: var(--d-plum); border-radius: 0; }
 .theme-pixel .cform .cform-swatch,

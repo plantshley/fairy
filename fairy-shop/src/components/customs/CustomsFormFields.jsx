@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef } from 'react';
 import { BODY_SHAPES, JOTFORM_URL, MAX_CREATURES, MAX_PHOTOS, PAYMENT_METHODS, SIZES } from '../../customsConfig';
 import { creatureKey, fieldId } from '../../hooks/useCustomsForm';
 import { prepareBuilder } from '../../utils/customsHandoff';
+import { BodyShapePicker } from './BodyShapePicker';
 import { ColorSwatches } from './ColorSwatches';
 import { SparkleButton } from './SparkleButton';
 import { ThemedSelect } from './ThemedSelect';
@@ -228,7 +229,13 @@ const CreatureCard = ({ form, creature, index, onOpenBuilder, sending }) => {
         <Notice form={form} at={creature.id} />
       </div>
 
-      <SelectField scope={scope} name="bodyShape" label="Base body shape" deco={7} required options={BODY_SHAPES} />
+      <BodyShapePicker
+        id={fieldId(scope.keyOf('bodyShape'))}
+        legend={<LabelText deco={7} required>Base body shape</LabelText>}
+        value={creature.bodyShape}
+        error={form.errors[scope.keyOf('bodyShape')]}
+        onChange={(value) => scope.setValue('bodyShape', value)}
+      />
       {shape?.examples.length > 0 && (
         <div className="cform-examples">
           {shape.examples.map((src, i) => (
