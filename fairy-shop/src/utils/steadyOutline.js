@@ -17,6 +17,11 @@ const TRACE_SIZE = 450; // Longest side of the enlarged copy that gets traced.
 const NO_OUTLINE = new Set(['eyes_9', 'eyes_10', 'eyes_12', 'facial_49']);
 // Other parts whose outlines don't thicken.
 const STEADY = new Set(['acc-horn1', 'acc-horn2', 'facial-mouth3', 'facial_16', 'facial_17', 'facial_18', 'facial_29', 'facial_31']);
+// Chunky parts whose lines grow almost as fast as the part, so they keep their look.
+const CHUNKY = new Set(['facial_47', 'facial_50']);
+const CHUNKY_GROW = 0.7; // GROW, for these.
+const CHUNKY_LEAST = 0.73; // Their lines never get thinner than this for their size, or gaps show in sharp corners.
+const CHUNKY_STRETCH = 0.6; // How much of a stretch in one direction their lines follow, from 0 to 1.
 
 // crop is the art's rectangle in the image.
 const enlarge = (image, crop, type) => {
@@ -44,6 +49,7 @@ const maskCanvas = (alphas, w, h) => {
 const toArt = (key, type, traced) => traced && {
   ...traced,
   key,
+  isChunky: CHUNKY.has(type),
   isFace: /^(eyes|facial)/.test(type),
   isThick: STEADY.has(type) || (traced.lineRadius * 2) / Math.sqrt(traced.width * traced.height) >= THICK,
   fill: maskCanvas(traced.fill, traced.w, traced.h),
@@ -103,8 +109,21 @@ export const loadOutline = (key, image, crop, type) => {
   return loading.get(key);
 };
 
+// How much a chunky part's lines grow along with it, across and down.
+const chunkyGrowth = (x, y, artScale) => {
+  const sides = [Math.abs(x / artScale.x), Math.abs(y / artScale.y)];
+  const least = Math.min(...sides);
+  const grown = Math.max(1, least);
+  const lines = Math.max(grown ** CHUNKY_GROW, grown * CHUNKY_LEAST);
+  return sides.map((side) => lines * (side / least) ** CHUNKY_STRETCH);
+};
+
 /** The scale to draw outlines at, for a part at scale x by y whose art is at artScale. */
 export const outlineScale = (art, x, y, artScale) => {
+  if (art.isChunky) {
+    const [byX, byY] = chunkyGrowth(x, y, artScale);
+    return outlineScale({ ...art, isChunky: false, isThick: true }, x / byX, y / byY, artScale);
+  }
   const full = Math.min(Math.abs(artScale.x), Math.abs(artScale.y));
   const sides = [Math.abs(x / artScale.x), Math.abs(y / artScale.y)];
   const shrunk = Math.min(1, ...sides);
@@ -148,9 +167,11 @@ const addCurve = (path, points) => {
 };
 
 // The ink of a part stretched by sx and sy, with lines at a scale of thickness.
-const outlineShapes = (art, sx, sy, thickness) => {
+// solids is how much solid areas thin along with the lines, from 0 to 1.
+const outlineShapes = (art, sx, sy, thickness, solids) => {
   // Edges only move into the ink. Thicker lines than that get a stroke around them.
   const scale = Math.min(thickness, sx, sy);
+  const radius = ({ r, whole }) => r + (whole - r) * solids;
   // How far an edge moves, for ink with half thickness r that faces x, y.
   const move = (x, y, r) => {
     const length = Math.hypot(x / sx, y / sy) || 1;
@@ -158,10 +179,11 @@ const outlineShapes = (art, sx, sy, thickness) => {
   };
   // How far a corner moves, so it stays where its two sides meet.
   const moveCorner = ({ sides, room }) => {
-    const [a, b] = sides.map(({ x, y, r }) => {
+    const [a, b] = sides.map((side) => {
+      const { x, y } = side;
       const length = Math.hypot(x / sx, y / sy) || 1;
       const [nx, ny] = [x / sx / length, y / sy / length];
-      const by = move(x, y, r);
+      const by = move(x, y, radius(side));
       return { nx, ny, far: by.x * nx + by.y * ny };
     });
     const cross = a.nx * b.ny - a.ny * b.nx;
@@ -170,7 +192,7 @@ const outlineShapes = (art, sx, sy, thickness) => {
     // The other side of the line moves in too, and the line needs room between them.
     // With too little room, the corner gets rounder instead.
     const least = Math.max(Math.abs(a.far), Math.abs(b.far));
-    const most = (room.ink - room.r) * Math.hypot(room.x * sx, room.y * sy) - room.r * scale;
+    const most = (room.ink - radius(room)) * Math.hypot(room.x * sx, room.y * sy) - radius(room) * scale;
     const far = Math.hypot(x, y);
     const sharp = far > most && far > least ? Math.max(0, (most - least) / (far - least)) : 1;
     return { x, y, sharp };
@@ -182,14 +204,14 @@ const outlineShapes = (art, sx, sy, thickness) => {
     addCurve(shape.loose ? loose : lines, shape.points.map((p) => {
       const moved = { x: p.x * sx, y: p.y * sy };
       if (shape.loose) return moved;
-      const into = move(p.nx, p.ny, p.r);
+      const into = move(p.nx, p.ny, radius(p));
       if (p.join && !cornerMoves.has(p.join.sides)) cornerMoves.set(p.join.sides, moveCorner(p.join));
       const corner = p.join && cornerMoves.get(p.join.sides);
       const amount = corner ? p.join.amount * corner.sharp : 0;
       moved.x -= into.x * (1 - amount) + (corner?.x ?? 0) * amount;
       moved.y -= into.y * (1 - amount) + (corner?.y ?? 0) * amount;
       if (p.tip) {
-        const back = move(p.tip.x, p.tip.y, p.tip.r);
+        const back = move(p.tip.x, p.tip.y, radius(p.tip));
         moved.x += back.x * p.tip.amount;
         moved.y += back.y * p.tip.amount;
       }
@@ -201,9 +223,10 @@ const outlineShapes = (art, sx, sy, thickness) => {
 
 /**
  * Draws a traced part, centered on 0,0. The context already has the part's own
- * scale (x by y) applied. width is the part's width before that scale.
+ * scale (x by y) applied. width is the part's width before that scale, and lines
+ * comes from outlineScale.
  */
-export const paintPart = (ctx, art, { width, x, y, lines, color, outlineColor, layers = ['fill', 'outline'] }) => {
+export const paintPart = (ctx, art, { width, x, y, lines, artScale, color, outlineColor, layers = ['fill', 'outline'] }) => {
   const unit = width / art.width;
   if (layers.includes('fill')) {
     const fill = tintedFill(art, color);
@@ -215,14 +238,18 @@ export const paintPart = (ctx, art, { width, x, y, lines, color, outlineColor, l
   }
   if (!layers.includes('outline')) return;
 
-  const sx = unit * Math.abs(x);
-  const sy = unit * Math.abs(y);
+  const [byX, byY] = art.isChunky ? chunkyGrowth(x, y, artScale) : [1, 1];
+  const sx = (unit * Math.abs(x)) / byX;
+  const sy = (unit * Math.abs(y)) / byY;
   ctx.save();
   ctx.scale(unit / sx, unit / sy);
   ctx.fillStyle = outlineColor;
   ctx.strokeStyle = outlineColor;
   const thickness = unit * lines;
-  const shapes = remember(art.shaped, 40, `${sx} ${sy} ${thickness}`, () => outlineShapes(art, sx, sy, thickness));
+  // Chunky parts would get lopsided if only their lines thinned as they grow.
+  const grown = art.isChunky ? Math.min(Math.abs(x / artScale.x), Math.abs(y / artScale.y)) : 1;
+  const solids = Math.max(0, Math.min(1, (grown - 1) * 4));
+  const shapes = remember(art.shaped, 40, `${sx} ${sy} ${thickness} ${solids}`, () => outlineShapes(art, sx, sy, thickness, solids));
   ctx.fill(shapes.lines, 'evenodd');
   ctx.fill(shapes.loose, 'evenodd');
   if (shapes.stroke > 0.01) {

@@ -351,12 +351,17 @@ export const tracePixels = ({ data, w, h, zoom, crop }) => {
     );
     const radii = lineRadii.map((radius, i) => Math.min(radius, limited[i]) * (1 - solidNear[i]));
     const evenRadii = smoothValues(radii, 6, corners);
+    // The same without the limits, for parts whose solid areas thin along with their lines.
+    const whole = halves.map((half) => Math.min(half, lineRadius * 3));
+    const wholeRadii = smoothValues(extremes(extremes(whole, joinReach, Math.min), joinReach, Math.max), 24)
+      .map((radius, i) => Math.min(radius, whole[i]));
+    const evenWhole = smoothValues(wholeRadii, 6, corners);
 
     // Both sides of a corner move by their own amount, and the corner goes where they meet.
     const joins = points.map(() => null);
     corners.forEach((isCorner, i) => {
       if (!isCorner) return;
-      const side = (at) => ({ x: -normals[at].x, y: -normals[at].y, r: radii[at] / zoom });
+      const side = (at) => ({ x: -normals[at].x, y: -normals[at].y, r: radii[at] / zoom, whole: wholeRadii[at] / zoom });
       const sides = [side(near(i - wide)), side(near(i + wide))];
       // How much ink is behind the corner, so it never moves past the other side.
       // Lines that fork aren't quite straight ahead, so this looks to each side too.
@@ -367,7 +372,7 @@ export const tracePixels = ({ data, w, h, zoom, crop }) => {
         return ink;
       };
       const ink = Math.max(...[-0.2, 0, 0.2].map((turn) => inkAt(toward + turn) * Math.cos(turn)));
-      const room = { x: Math.cos(toward), y: Math.sin(toward), ink: ink / zoom, r: lineRadii[i] / zoom };
+      const room = { x: Math.cos(toward), y: Math.sin(toward), ink: ink / zoom, r: lineRadii[i] / zoom, whole: wholeRadii[i] / zoom };
       const reach = Math.min(Math.floor(count / 2) - 1, Math.round(wide * 1.8));
       for (let k = -reach; k <= reach; k++) {
         const amount = (1 - between(Math.abs(k), wide, reach)) * sharpness[i];
@@ -391,12 +396,12 @@ export const tracePixels = ({ data, w, h, zoom, crop }) => {
       for (let k = -reach; k <= reach; k++) {
         const amount = 1 - between(Math.abs(k), span, reach);
         const at = near(i + k);
-        if (!tips[at] || tips[at].amount < amount) tips[at] = { amount, x: -normals[i].x, y: -normals[i].y, r: evenRadii[i] / zoom };
+        if (!tips[at] || tips[at].amount < amount) tips[at] = { amount, x: -normals[i].x, y: -normals[i].y, r: evenRadii[i] / zoom, whole: evenWhole[i] / zoom };
       }
     });
     return {
       loose,
-      points: points.map((p, i) => ({ ...toPart(p), nx: -normals[i].x, ny: -normals[i].y, r: evenRadii[i] / zoom, join: joins[i], tip: tips[i] })),
+      points: points.map((p, i) => ({ ...toPart(p), nx: -normals[i].x, ny: -normals[i].y, r: evenRadii[i] / zoom, whole: evenWhole[i] / zoom, join: joins[i], tip: tips[i] })),
     };
   });
 

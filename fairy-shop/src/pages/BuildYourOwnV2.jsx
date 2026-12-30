@@ -719,7 +719,7 @@ const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = 
   const artScaleX = Math.abs(object.artScale?.x ?? (object.scaleX || 1));
   const artScaleY = Math.abs(object.artScale?.y ?? (object.scaleY || 1));
   // The original art shows until the part is resized. After that, this returns
-  // the function that draws it, with an outline that doesn't thicken.
+  // the function that draws it, with an outline that fits its new size.
   const [art, setArt] = useState(undefined); // null when it has no outline to keep.
   useEffect(() => {
     if (!image || !cropRect) return undefined;
@@ -733,9 +733,10 @@ const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = 
 
   const painterFor = useCallback(({ x, y }) => {
     if (!art || !object.color || !object.outlineColor || isSameSize({ x, y }, artScaleX, artScaleY)) return null;
-    const lines = outlineScale(art, x, y, { x: artScaleX, y: artScaleY });
+    const artScale = { x: artScaleX, y: artScaleY };
+    const lines = outlineScale(art, x, y, artScale);
     return (ctx, layers) => paintPart(ctx, art, {
-      width: croppedDimensions.width, x, y, lines, layers, color: object.color, outlineColor: object.outlineColor,
+      width: croppedDimensions.width, x, y, lines, artScale, layers, color: object.color, outlineColor: object.outlineColor,
     });
   }, [art, object.color, object.outlineColor, artScaleX, artScaleY, croppedDimensions.width]);
 
