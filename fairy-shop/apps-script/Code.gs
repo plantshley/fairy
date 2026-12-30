@@ -44,8 +44,11 @@ const SAME_DESIGN_TOLERANCE = 16;
 // ---------------------------------------------------------------
 //  Allowed answers. Keep in sync with src/customsConfig.js.
 // ---------------------------------------------------------------
+// Plain 'Tenshi Friend' is from before the form had pointy and round. It can go
+// once the site with both is live.
 const BODY_SHAPES = [
-  'Impy Friend', 'Lovely Friend', 'Harpy Friend', 'Griffon Friend', 'Tenshi Friend',
+  'Impy Friend', 'Lovely Friend', 'Harpy Friend', 'Griffon Friend',
+  'Tenshi Friend (pointy)', 'Tenshi Friend (round)', 'Tenshi Friend',
   'Kirarin Friend', 'Sylph Friend', 'Toodie Frootie Friend', 'Kirapillar Friend', 'Other',
 ];
 const SIZES = ['Small', 'Small with Keychain', 'Medium', 'Large', 'Any size'];
