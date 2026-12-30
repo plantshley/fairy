@@ -14,10 +14,7 @@ export const ColorsTabContent = ({
   onObjectOutlineColorChange,
   onDrawingColorChange,
   onDrawingRowChange,
-  onDrawingRowOpen,
-  recentColors = [],
-  onRecentColorClick,
-  onSetActiveTarget,
+  recentColors,
   theme,
 }) => {
   const isDarkTheme = theme?.id === 'midnightVelvetMeadow';
@@ -50,9 +47,9 @@ export const ColorsTabContent = ({
               Body Color
             </span>
             <ColorPicker
+              recentColors={recentColors}
               color={selectedBody?.color || '#ff69b4'}
               onChange={onBodyColorChange}
-              onActivate={() => onSetActiveTarget?.('bodyColor')}
             />
           </div>
           {!hasBody && (
@@ -75,9 +72,9 @@ export const ColorsTabContent = ({
               Body Outline
             </span>
             <ColorPicker
+              recentColors={recentColors}
               color={selectedBody?.outlineColor || '#000000'}
               onChange={onBodyOutlineColorChange}
-              onActivate={() => onSetActiveTarget?.('bodyOutline')}
             />
           </div>
           {!hasBody && (
@@ -95,10 +92,10 @@ export const ColorsTabContent = ({
             <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
               {drawingRows.map((color, i) => (
                 <ColorPicker
+                  recentColors={recentColors}
                   key={i}
                   color={color}
                   onChange={(newColor) => onDrawingRowChange(color, newColor)}
-                  onActivate={() => onDrawingRowOpen(color)}
                   label={`color ${i + 1}`}
                 />
               ))}
@@ -113,9 +110,9 @@ export const ColorsTabContent = ({
                   Object Color
                 </span>
                 <ColorPicker
+                  recentColors={recentColors}
                   color={selectedPart?.color || currentColor}
                   onChange={onObjectColorChange}
-                  onActivate={() => onSetActiveTarget?.('objectColor')}
                 />
               </div>
             </div>
@@ -133,9 +130,9 @@ export const ColorsTabContent = ({
                   Object Outline
                 </span>
                 <ColorPicker
+                  recentColors={recentColors}
                   color={selectedPart?.outlineColor || '#000000'}
                   onChange={onObjectOutlineColorChange}
-                  onActivate={() => onSetActiveTarget?.('objectOutline')}
                 />
               </div>
             </div>
@@ -149,38 +146,13 @@ export const ColorsTabContent = ({
               Drawing Color
             </span>
             <ColorPicker
+              recentColors={recentColors}
               color={drawingColor}
               onChange={onDrawingColorChange}
-              onActivate={() => onSetActiveTarget?.('drawing')}
             />
           </div>
         </div>
       </div>
-
-      {/* Recent Colors */}
-      {recentColors.length > 0 && (
-        <div className="mt-3 p-2 rounded-xl" style={colorRowStyle}>
-          <span className="text-s font-medium block text-center mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-            Recent Colors
-          </span>
-          <div className="grid grid-cols-5 gap-1.5 justify-items-center max-w-[12rem] mx-auto">
-            {recentColors.slice(0, 10).map((recentColor) => (
-              <button
-                key={recentColor}
-                type="button"
-                className="w-6 h-6 rounded-full border-2 swatch-hover active:scale-90"
-                style={{
-                  backgroundColor: recentColor,
-                  borderColor: recentColor === '#ffffff'
-                    ? 'rgba(0,0,0,0.2)'
-                    : 'rgba(255,255,255,0.3)',
-                }}
-                onClick={() => onRecentColorClick?.(recentColor)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

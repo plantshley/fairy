@@ -2,7 +2,8 @@
 // small hidden canvas and checking its pixels.
 // A scene is { order, targets, drawings }:
 //   order     IDs from the back to the front (see stacking.js)
-//   targets   Map of part ID or BODY to { x, y, sx, sy, rotation, width, height, mask }
+//   targets   Map of part ID or BODY to { x, y, sx, sy, rotation, width, height, mask, paint }
+//             (paint draws a resized part, whose mask is still the original art)
 //   drawings  Map of groupId to { lines }
 import { drawingColors, inkBounds, plainColor } from './drawings';
 import { BODY } from './stacking';
@@ -50,13 +51,22 @@ const paintItem = (ctx, scene, id) => {
     ctx.translate(target.x, target.y);
     ctx.rotate(((target.rotation || 0) * Math.PI) / 180);
     ctx.scale(target.sx, target.sy);
-    ctx.drawImage(target.mask, -target.width / 2, -target.height / 2, target.width, target.height);
+    if (target.paint) target.paint(ctx);
+    else ctx.drawImage(target.mask, -target.width / 2, -target.height / 2, target.width, target.height);
     ctx.restore();
     return;
   }
   // The canvas leaves out lines with a single point, so they can't be picked.
   const drawing = scene.drawings.get(id);
   if (drawing) strokeLines(ctx, drawing.lines, { dots: false });
+};
+
+/** Whether a part or the body has anything drawn at a point. */
+export const targetCovers = (target, x, y) => {
+  const ctx = scratchContext(0, 1, 1);
+  ctx.setTransform(1, 0, 0, 1, 0.5 - x, 0.5 - y);
+  paintItem(ctx, { targets: new Map([[BODY, target]]) }, BODY);
+  return ctx.getImageData(0, 0, 1, 1).data[3] > VISIBLE_ALPHA;
 };
 
 const itemBounds = (scene, id) => {

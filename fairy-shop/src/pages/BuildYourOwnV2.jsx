@@ -15,8 +15,9 @@ import {
   groupDrawings, inkBounds, plainColor, recolorDrawing, removeDrawing, transformDrawing,
 } from '../utils/drawings';
 import { BODY, moveInStack, restack, stackOrder, topZIndex } from '../utils/stacking';
-import { itemsAt, itemsOverlap, strokeLines, visibleColors } from '../utils/canvasItems';
+import { itemsAt, itemsOverlap, strokeLines, targetCovers, visibleColors } from '../utils/canvasItems';
 import { fitHandles } from '../utils/fitHandles';
+import { loadOutline, outlineScale, paintPart } from '../utils/steadyOutline';
 import { DrawingLayer } from '../components/build/DrawingLayer';
 import { SelectionHandles } from '../components/build/SelectionHandles';
 import { NavBar } from '../components/pixel/PixelKit';
@@ -295,6 +296,7 @@ const getAlphaData = (img) => {
 
 const isOpaqueAt = (t, wx, wy) => {
   if (!t.mask || !t.mask.width) return false;
+  if (t.paint) return targetCovers(t, wx, wy);
   const [lx, ly] = toLocal(t, wx, wy);
   const { w, h, data } = getAlphaData(t.mask);
   const ix = Math.floor((lx + t.width / 2) / t.width * w);
@@ -330,63 +332,81 @@ const makeOutlineCanvas = (image, crop, outlineHex) => {
 
 // Strokes are composited on a scratch canvas (eraser = destination-out, then
 // destination-in against the mask) and the result is drawn into the scene.
-// Rendering synchronously means one shared scratch canvas is safe.
-let scratchCanvas = null;
-const drawAttachedLines = (ctx, lines, mask, width, height) => {
+// Rendering synchronously means one shared scratch canvas is safe. A resized
+// part has a paint function instead of a mask image, and needs a second canvas:
+// it draws in several steps, and destination-in has to happen in one.
+const scratchCanvases = [];
+const clearedScratch = (index, width, height) => {
+  scratchCanvases[index] ??= document.createElement('canvas');
+  const canvas = scratchCanvases[index];
+  const o = canvas.getContext('2d');
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width; // resizing also clears
+    canvas.height = height;
+  } else {
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.clearRect(0, 0, width, height);
+  }
+  return o;
+};
+
+const drawAttachedLines = (ctx, lines, mask, paint, width, height) => {
   if (!mask.width || !mask.height) return;
   const m = ctx.getTransform();
   // Match the scene's device scale (zoom, devicePixelRatio, export pixelRatio).
   const scale = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d), 0.25);
   const cw = Math.max(1, Math.min(4096, Math.ceil(width * scale)));
   const ch = Math.max(1, Math.min(4096, Math.ceil(height * scale)));
-  if (!scratchCanvas) scratchCanvas = document.createElement('canvas');
-  const o = scratchCanvas.getContext('2d');
-  if (scratchCanvas.width !== cw || scratchCanvas.height !== ch) {
-    scratchCanvas.width = cw; // resizing also clears
-    scratchCanvas.height = ch;
-  } else {
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.clearRect(0, 0, cw, ch);
-  }
+  const o = clearedScratch(0, cw, ch);
   const kx = cw / width;
   const ky = ch / height;
-  o.setTransform(kx, 0, 0, ky, (width / 2) * kx, (height / 2) * ky);
+  const toScratch = [kx, 0, 0, ky, (width / 2) * kx, (height / 2) * ky];
+  o.setTransform(...toScratch);
   strokeLines(o, lines);
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.globalCompositeOperation = 'destination-in';
-  o.drawImage(mask, 0, 0, cw, ch);
+  if (paint) {
+    const silhouette = clearedScratch(1, cw, ch);
+    silhouette.setTransform(...toScratch);
+    paint(silhouette);
+    o.drawImage(silhouette.canvas, 0, 0);
+  } else {
+    o.drawImage(mask, 0, 0, cw, ch);
+  }
   o.globalCompositeOperation = 'source-over';
-  ctx.drawImage(scratchCanvas, 0, 0, width, height);
+  ctx.drawImage(o.canvas, 0, 0, width, height);
 };
 
 // Attached strokes for one target, clipped to its mask, with the outline on top.
-// Rendered inside the target's own transform, sized to its image.
-const AttachedDrawing = ({ lines, mask, outline, width, height, ...transform }) => {
+// Rendered inside the target's own transform, sized to its image. A part passes
+// painterFor, because its outline changes while it's being resized.
+const AttachedDrawing = ({ lines, mask, outline, width, height, painterFor, ...transform }) => {
   if (!lines.length || !mask) return null;
   return (
-    <>
-      <Shape
-        {...transform}
-        width={width}
-        height={height}
-        offsetX={width / 2}
-        offsetY={height / 2}
-        listening={false}
-        sceneFunc={(context) => drawAttachedLines(context._context, lines, mask, width, height)}
-      />
-      {outline && (
-        <KonvaImage
-          {...transform}
-          image={outline}
-          width={width}
-          height={height}
-          offsetX={width / 2}
-          offsetY={height / 2}
-          listening={false}
-        />
-      )}
-    </>
+    <Shape
+      {...transform}
+      width={width}
+      height={height}
+      offsetX={width / 2}
+      offsetY={height / 2}
+      listening={false}
+      sceneFunc={(context, shape) => {
+        const ctx = context._context;
+        const paint = painterFor?.(shape.getParent().scale());
+        drawAttachedLines(ctx, lines, mask, paint, width, height);
+        if (paint) paintCentered(ctx, width, height, paint, ['outline']);
+        else if (outline) ctx.drawImage(outline, 0, 0, width, height);
+      }}
+    />
   );
+};
+
+// Runs a painter that draws around 0,0 in a shape whose corner is at 0,0.
+const paintCentered = (ctx, width, height, paint, layers) => {
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  paint(ctx, layers);
+  ctx.restore();
 };
 
 // Body SVG component with color filter
@@ -524,6 +544,11 @@ const BodyImage = ({ body, x, y, stageSize, bodySizeMultiplier, attachedLines = 
     </>
   );
 };
+
+// Whether a part is at the size its original art was drawn for, flipped or not.
+const isSameSize = ({ x, y }, artX, artY) => (
+  Math.abs(Math.abs(x) / artX - 1) < 0.001 && Math.abs(Math.abs(y) / artY - 1) < 0.001
+);
 
 // A part with its colors applied. What someone does to it on the canvas is
 // handled by the Stage, which finds its node through onNode.
@@ -691,6 +716,29 @@ const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = 
     image && cropRect && needsOutline ? makeOutlineCanvas(image, cropRect, object.outlineColor) : null
   ), [image, cropRect, object.outlineColor, needsOutline]);
 
+  const artScaleX = Math.abs(object.artScale?.x ?? (object.scaleX || 1));
+  const artScaleY = Math.abs(object.artScale?.y ?? (object.scaleY || 1));
+  // The original art shows until the part is resized. After that, this returns
+  // the function that draws it, with an outline that doesn't thicken.
+  const [art, setArt] = useState(undefined); // null when it has no outline to keep.
+  useEffect(() => {
+    if (!image || !cropRect) return undefined;
+    let current = true;
+    loadOutline(object.svgPath, image, cropRect, object.type).then((loaded) => { if (current) setArt(loaded); });
+    return () => { current = false; };
+  }, [image, cropRect, object.svgPath, object.type]);
+
+  // Sending a picture waits until everything looks right.
+  const isReady = !!filterImage && (art !== undefined || isSameSize({ x: object.scaleX || 1, y: object.scaleY || 1 }, artScaleX, artScaleY));
+
+  const painterFor = useCallback(({ x, y }) => {
+    if (!art || !object.color || !object.outlineColor || isSameSize({ x, y }, artScaleX, artScaleY)) return null;
+    const lines = outlineScale(art, x, y, { x: artScaleX, y: artScaleY });
+    return (ctx, layers) => paintPart(ctx, art, {
+      width: croppedDimensions.width, x, y, lines, layers, color: object.color, outlineColor: object.outlineColor,
+    });
+  }, [art, object.color, object.outlineColor, artScaleX, artScaleY, croppedDimensions.width]);
+
   // Must match the Group's scaleX below so attached strokes land where drawn.
   const groupScaleX = (object.scaleX || 1) * (object.flipped ? -1 : 1);
   const groupScaleY = object.scaleY || 1;
@@ -700,8 +748,9 @@ const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = 
     onTargetChange(object.id, filterImage ? {
       x: object.x, y: object.y, sx: groupScaleX, sy: groupScaleY, rotation: object.rotation || 0,
       width: croppedDimensions.width, height: croppedDimensions.height, mask: filterImage,
+      paint: painterFor({ x: groupScaleX, y: groupScaleY }),
     } : null);
-  }, [onTargetChange, object.id, object.x, object.y, groupScaleX, groupScaleY, object.rotation, croppedDimensions, filterImage]);
+  }, [onTargetChange, object.id, object.x, object.y, groupScaleX, groupScaleY, object.rotation, croppedDimensions, filterImage, painterFor]);
 
   useEffect(() => () => onTargetChange?.(object.id, null), [onTargetChange, object.id]);
 
@@ -718,17 +767,23 @@ const PartImage = ({ object, onNode, onDragEnd, onTransformEnd, attachedLines = 
         onDragEnd={onDragEnd}
         onTransformEnd={(e) => onTransformEnd(e.target, croppedDimensions)}
       >
-        <KonvaImage
-          image={filterImage || image}
-          x={0}
-          y={0}
+        <Shape
+          name="part-art"
+          isReady={isReady}
           width={croppedDimensions.width}
           height={croppedDimensions.height}
           offsetX={croppedDimensions.width / 2}
           offsetY={croppedDimensions.height / 2}
           listening={false}
+          sceneFunc={(context, shape) => {
+            const { width, height } = croppedDimensions;
+            const paint = painterFor(shape.getParent().scale());
+            if (paint) paintCentered(context._context, width, height, paint);
+            else if (filterImage || image) context.drawImage(filterImage || image, 0, 0, width, height);
+          }}
         />
         <AttachedDrawing
+          painterFor={painterFor}
           lines={attachedLines}
           mask={filterImage}
           outline={outlineCanvas}
@@ -767,8 +822,9 @@ const CanvasButton = ({ id, x = 0, y = 0, width, height, fill, cornerRadius, tin
   );
 };
 
-// Default recent-color swatches; restored only when the user hits "Clear All".
-const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89cff0'];
+// The pickers show this many recent colors, filled out with the default ones.
+const RECENT_COLORS_SHOWN = 14;
+const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89cff0', '#98fb98', '#ffb347'];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PIXEL-THEME NOTE / BuildCore boundary (deferred refactor)
@@ -793,8 +849,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [currentOutlineColor, setCurrentOutlineColor] = useState('#000000');
   const [drawingColor, setDrawingColor] = useState('#000000');
   const [recentColors, setRecentColors] = useState(DEFAULT_RECENT_COLORS);
-  const [activeColorTarget, setActiveColorTarget] = useState('objectColor'); // 'bodyColor' | 'bodyOutline' | 'objectColor' | 'objectOutline' | 'drawing'
-  const [activeRowColor, setActiveRowColor] = useState(null); // Which of the selected drawing's colors was opened last.
   const [freeDrawMode, setFreeDrawMode] = useState(false);
   const [eraserMode, setEraserMode] = useState(false);
   // Fill tool: when active, clicking a drawn stroke recolors it and every
@@ -843,14 +897,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const selectedPart = placedObjects.find(o => o.id === selectedId);
   const selectedDrawing = drawings.find(d => d.groupId === selectedId);
   const drawingRows = useMemo(() => (selectedDrawing ? visibleColors(selectedDrawing.lines) : []), [selectedDrawing]);
-  // Recent colors apply to what was picked last.
-  const select = (id) => {
-    if (id !== selectedId) {
-      setActiveColorTarget('objectColor');
-      setActiveRowColor(null);
-    }
-    setSelectedId(id);
-  };
   // Tracks the drawing group currently being built. Cleared when free-draw is
   // disabled so the next session starts a fresh group.
   const currentDrawGroupRef = useRef(null);
@@ -1244,6 +1290,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       height: initialSize,
       scaleX: 1.3,
       scaleY: 1.3,
+      artScale: { x: 1.3, y: 1.3 }, // The size that shows the original art.
       flipped: false,
       color: currentColor,
       outlineColor: currentOutlineColor,
@@ -1286,27 +1333,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     );
   };
 
-  // Track recently used colors (max 10, most recent first)
+  // Track recently used colors, most recent first
   const addRecentColor = (color) => {
     const normalized = color.slice(0, 7).toLowerCase(); // Strip alpha, normalize
     setRecentColors(prev => {
       const filtered = prev.filter(c => c.toLowerCase() !== normalized);
-      return [normalized, ...filtered].slice(0, 10);
+      return [normalized, ...filtered].slice(0, RECENT_COLORS_SHOWN);
     });
   };
 
-  // The swatches on screen always include the pen color while drawing, or the color
-  // and outline of the next (or selected) part, even after they've aged out.
-  let shownColors = [currentColor, currentOutlineColor];
-  if (freeDrawMode) shownColors = [drawingColor];
-  else if (selectedPart) shownColors = [selectedPart.color || currentColor, selectedPart.outlineColor || '#000000'];
-  const startingColors = [...new Set(shownColors.map(plainColor))];
-  const swatches = recentColors.slice(0, 10);
-  startingColors.filter(c => !swatches.includes(c)).reverse().forEach(c => swatches.unshift(c));
-  while (swatches.length > 10) swatches.splice(swatches.findLastIndex(c => !startingColors.includes(c)), 1);
+  const swatches = [...new Set([...recentColors.map(plainColor), ...DEFAULT_RECENT_COLORS])].slice(0, RECENT_COLORS_SHOWN);
 
   const handleObjectColorChange = (newColor) => {
-    setActiveColorTarget('objectColor');
     setCurrentColor(newColor);
     addRecentColor(newColor);
     if (selectedPart && plainColor(selectedPart.color) !== plainColor(newColor)) {
@@ -1316,7 +1354,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleObjectOutlineColorChange = (newColor) => {
-    setActiveColorTarget('objectOutline');
     setCurrentOutlineColor(newColor);
     addRecentColor(newColor);
     if (selectedPart && plainColor(selectedPart.outlineColor) !== plainColor(newColor)) {
@@ -1326,19 +1363,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleDrawingColorChange = (newColor) => {
-    setActiveColorTarget('drawing');
     setDrawingColor(newColor);
     addRecentColor(newColor);
   };
 
-  const openDrawingRow = (color) => {
-    setActiveColorTarget('objectColor');
-    setActiveRowColor(color);
-  };
-
   // Changes every line of one color in the selected drawing.
   const handleDrawingRowChange = (from, to) => {
-    openDrawingRow(plainColor(to));
     addRecentColor(to);
     if (plainColor(from) === plainColor(to)) return;
     saveToHistory();
@@ -1346,7 +1376,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleBodyColorChange = (newColor) => {
-    setActiveColorTarget('bodyColor');
     addRecentColor(newColor);
     if (selectedBody && plainColor(selectedBody.color) !== plainColor(newColor)) {
       saveToHistory();
@@ -1355,22 +1384,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   };
 
   const handleBodyOutlineColorChange = (newColor) => {
-    setActiveColorTarget('bodyOutline');
     addRecentColor(newColor);
     if (selectedBody && plainColor(selectedBody.outlineColor) !== plainColor(newColor)) {
       saveToHistory();
       setSelectedBody({ ...selectedBody, outlineColor: newColor });
     }
-  };
-
-  const handleRecentColorClick = (color) => {
-    if (activeColorTarget === 'bodyColor') handleBodyColorChange(color);
-    else if (activeColorTarget === 'bodyOutline') handleBodyOutlineColorChange(color);
-    else if (activeColorTarget === 'drawing' || freeDrawMode) handleDrawingColorChange(color);
-    else if (selectedDrawing) {
-      if (drawingRows.length) handleDrawingRowChange(drawingRows.includes(activeRowColor) ? activeRowColor : drawingRows[0], color);
-    } else if (activeColorTarget === 'objectOutline') handleObjectOutlineColorChange(color);
-    else handleObjectColorChange(color);
   };
 
   const handleDuplicate = () => {
@@ -1390,7 +1408,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const restacked = restack(order.flatMap(other => (other === selectedId ? [other, id] : [other])), objects, nextLines);
     setPlacedObjects(restacked.placedObjects);
     setLines(restacked.lines);
-    select(id);
+    setSelectedId(id);
   };
 
   // Zoom and pan handlers
@@ -1460,8 +1478,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // Handle spacebar for panning
   useEffect(() => {
-    // Space pans the canvas, except in a dialog, where people type and press buttons.
-    const inDialog = (e) => !!e.target.closest?.('[role="dialog"]');
+    // Space pans the canvas, except in a dialog or color picker, where people type and press buttons.
+    const inDialog = (e) => !!e.target.closest?.('[role="dialog"], .pcr-app');
 
     const handleKeyDown = (e) => {
       if (e.code === 'Space' && !e.repeat && !inDialog(e)) {
@@ -1863,7 +1881,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (!node) return;
     const origin = node.position();
     dragRef.current = { id: press.dragId, node, origin, canceled: false };
-    select(press.dragId);
+    setSelectedId(press.dragId);
     // Catch up with the pointer before Konva takes over.
     node.position({ x: origin.x + dx / stageScale, y: origin.y + dy / stageScale });
     node.startDrag(e);
@@ -1884,7 +1902,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     // Tapping the same spot again picks the next item behind.
     const id = ids[repeat ? (ids.indexOf(selectedId) + 1) % ids.length : 0] ?? null;
     lastTapRef.current = id && { x: pos.x, y: pos.y, time: now, id };
-    select(id);
+    setSelectedId(id);
   };
 
   // Konva calls this after handleMouseUp.
@@ -1935,12 +1953,22 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (node.x() === object.x && node.y() === object.y && node.rotation() === (object.rotation || 0)
       && Math.abs(node.scaleX()) === Math.abs(object.scaleX || 1) && node.scaleY() === (object.scaleY || 1)) return;
     saveToHistory();
+    // Konva turns a flipped part into one that's upside down and turned halfway
+    // around. That looks the same, but parts keep their flip separate.
+    if (node.scaleY() < 0) {
+      node.setAttrs({
+        scaleX: -node.scaleX(),
+        scaleY: -node.scaleY(),
+        rotation: node.rotation() > 0 ? node.rotation() - 180 : node.rotation() + 180,
+      });
+    }
     handleObjectChange(object.id, {
       ...object,
       x: node.x(),
       y: node.y(),
-      scaleX: Math.abs(node.scaleX()) * (object.flipped ? -1 : 1),
+      scaleX: Math.abs(node.scaleX()),
       scaleY: node.scaleY(),
+      flipped: node.scaleX() < 0,
       rotation: node.rotation(),
       ...size,
     });
@@ -2347,7 +2375,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     capturingRef.current = true;
     setCapturing(button);
     const artworkReady = () =>
-      stageRef.current.getLayers().slice(0, -1).every(layer => layer.find('Image').every(node => node.image()));
+      stageRef.current.getLayers().slice(0, -1).every(layer => (
+        layer.find('Image').every(node => node.image()) && layer.find('.part-art').every(node => node.getAttr('isReady'))
+      ));
     try {
       // Drawing the picture blocks the page, so let the button change first.
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -2431,10 +2461,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>colors in this drawing</p>
       {drawingRows.map((color, i) => (
         <ColorPicker
+          recentColors={swatches}
           key={i}
           color={color}
           onChange={(newColor) => handleDrawingRowChange(color, newColor)}
-          onActivate={() => openDrawingRow(color)}
           label={`color ${i + 1}`}
         />
       ))}
@@ -2784,50 +2814,26 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           <div className="mb-6 space-y-2 hidden portrait:max-md:hidden md:block">
             <PanelHeading centered theme={currentTheme} n={6} className="text-xl mb-3">Colors</PanelHeading>
 
-            {/* Recent Colors - above pickers */}
-            {swatches.length > 0 && (
-              <div className="mb-2 p-2 rounded-xl" style={{ backgroundColor: 'rgba(0, 0, 0, 0)' }}>
-                <span className="text-xs font-medium block text-center mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Recent Colors
-                </span>
-                <div className="grid grid-cols-5 gap-1.5 justify-items-center max-w-[10rem] mx-auto">
-                  {swatches.map((rc) => (
-                    <button
-                      key={rc}
-                      type="button"
-                      className="w-5 h-5 rounded-full border-2 swatch-hover"
-                      style={{
-                        backgroundColor: rc,
-                        borderColor: rc === '#ffffff' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.3)',
-                      }}
-                      onClick={() => handleRecentColorClick(rc)}
-                      title={rc}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Body colors - always shown */}
             <ColorPicker
+              recentColors={swatches}
               color={selectedBody?.color || '#ff69b4'}
               onChange={handleBodyColorChange}
-              onActivate={() => setActiveColorTarget('bodyColor')}
               label="Body Color"
             />
 
             <ColorPicker
+              recentColors={swatches}
               color={selectedBody?.outlineColor || '#000000'}
               onChange={handleBodyOutlineColorChange}
-              onActivate={() => setActiveColorTarget('bodyOutline')}
               label="Body Outline"
             />
 
             {freeDrawMode && (
               <ColorPicker
+                recentColors={swatches}
                 color={drawingColor}
                 onChange={handleDrawingColorChange}
-                onActivate={() => setActiveColorTarget('drawing')}
                 label="Drawing Color"
               />
             )}
@@ -2835,15 +2841,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             {selectedPart && (
               <>
                 <ColorPicker
+                  recentColors={swatches}
                   color={selectedPart.color || currentColor}
                   onChange={handleObjectColorChange}
-                  onActivate={() => setActiveColorTarget('objectColor')}
                   label="Object Color"
                 />
                 <ColorPicker
+                  recentColors={swatches}
                   color={selectedPart.outlineColor || '#000000'}
                   onChange={handleObjectOutlineColorChange}
-                  onActivate={() => setActiveColorTarget('objectOutline')}
                   label="Object Outline"
                 />
               </>
@@ -2859,6 +2865,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             {/* Body Color with Duplicate button */}
             <div className="flex items-center justify-between gap-2">
               <ColorPicker
+                recentColors={swatches}
                 color={selectedBody?.color || '#ff69b4'}
                 onChange={handleBodyColorChange}
                 label="Body Color"
@@ -2880,6 +2887,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             {/* Body Outline with To Front button */}
             <div className="flex items-center justify-between gap-2">
               <ColorPicker
+                recentColors={swatches}
                 color={selectedBody?.outlineColor || '#000000'}
                 onChange={handleBodyOutlineColorChange}
                 label="Body Outline"
@@ -2902,6 +2910,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             <div className="flex items-center justify-between gap-2">
               {!selectedDrawing && (
                 <ColorPicker
+                  recentColors={swatches}
                   color={selectedPart?.color || currentColor}
                   onChange={handleObjectColorChange}
                   label="Object Color"
@@ -2925,6 +2934,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             <div className="flex items-center justify-between gap-2">
               {!selectedDrawing && (
                 <ColorPicker
+                  recentColors={swatches}
                   color={selectedPart?.outlineColor || '#000000'}
                   onChange={handleObjectOutlineColorChange}
                   label="Object Outline"
@@ -2945,7 +2955,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             </div>
 
             {freeDrawMode && (
-              <ColorPicker color={drawingColor} onChange={handleDrawingColorChange} label="Drawing Color" />
+              <ColorPicker recentColors={swatches} color={drawingColor} onChange={handleDrawingColorChange} label="Drawing Color" />
             )}
             {drawingRowPickers}
           </div>
@@ -3244,8 +3254,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       onPress={() => {
                         const newMode = !freeDrawMode;
                         setFreeDrawMode(newMode);
-                        select(null);
-                        setActiveColorTarget(newMode ? 'drawing' : 'objectColor');
+                        setSelectedId(null);
                         if (newMode) trackEvent('drawing_mode_enabled');
                         // Always reset to the pen when toggling draw mode.
                         setEraserMode(false);
@@ -3616,10 +3625,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   onObjectOutlineColorChange={handleObjectOutlineColorChange}
                   onDrawingColorChange={handleDrawingColorChange}
                   onDrawingRowChange={handleDrawingRowChange}
-                  onDrawingRowOpen={openDrawingRow}
                   recentColors={swatches}
-                  onRecentColorClick={handleRecentColorClick}
-                  onSetActiveTarget={setActiveColorTarget}
                   theme={currentTheme}
                 />
               )}

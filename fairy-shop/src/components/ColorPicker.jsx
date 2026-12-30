@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Pickr from '@simonwep/pickr';
 import '@simonwep/pickr/dist/themes/nano.min.css';
 import '@simonwep/pickr/dist/themes/classic.min.css';
 
-export const ColorPicker = ({ color, onChange, onActivate, label }) => {
+// The popup shows recentColors, or a few set colors when there are none.
+export const ColorPicker = ({ color, onChange, label, recentColors }) => {
   const pickrRef = useRef(null);
   const buttonRef = useRef(null);
   const [pickrInstance, setPickrInstance] = useState(null);
+  const [recentSpot, setRecentSpot] = useState(null); // Where they go in the popup.
+  const pickRef = useRef(null);
   const onChangeRef = useRef(onChange);
-  const onActivateRef = useRef(onActivate);
 
   // Keep refs up to date
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
-  useEffect(() => {
-    onActivateRef.current = onActivate;
-  }, [onActivate]);
 
   // Initialize Pickr only once
   useEffect(() => {
@@ -27,7 +27,7 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
       if (!buttonRef.current || pickrInstance) return;
 
       try {
-        // Position the popup so it never overlaps the Recent Colors row:
+        // Position the popup:
         //   - Desktop / landscape → open BELOW the swatch
         //   - Mobile / tablet portrait → open ABOVE the swatch
         const isPortraitSmall =
@@ -41,7 +41,7 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
           theme: 'nano',
           default: color || '#ff69b4',
           position: pickrPosition,
-          swatches: [
+          swatches: recentColors ? null : [
             '#ff69b4', '#c5a3ff', '#89cff0', '#98fb98',
             '#ffb347', '#ff6b9d', '#ffffff', '#000000',
           ],
@@ -93,11 +93,10 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
           }
         }, 50);
 
-        // Fire onActivate when picker is shown; reset interaction flag
+        // Reset interaction flags
         pickr.on('show', () => {
           userChanged = false;
           colorChanged = false;
-          if (onActivateRef.current) onActivateRef.current();
         });
 
         // Call onChange when save button is clicked (nano theme)
@@ -110,8 +109,8 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
         });
 
         // On hide, only commit the picker's current color if the user actually
-        // changed it via the picker. Otherwise, an outside-click (e.g. on a
-        // recent-color button) would clobber that external update.
+        // changed it via the picker. Otherwise, an outside-click (e.g. on
+        // undo) would clobber that external update.
         pickr.on('hide', () => {
           if (userChanged && !colorChanged) {
             const currentColor = pickr.getColor();
@@ -124,13 +123,21 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
         });
 
         // Handle swatch clicks
-        pickr.on('swatchselect', (color) => {
+        const pick = (hex) => {
           if (onChangeRef.current) {
-            onChangeRef.current(color.toHEXA().toString());
+            onChangeRef.current(hex);
             colorChanged = true;
           }
+          const { app, button } = pickr.getRoot();
+          if (app.contains(document.activeElement)) button.focus({ preventScroll: true });
           pickr.hide();
-        });
+        };
+        pickr.on('swatchselect', (color) => pick(color.toHEXA().toString()));
+        pickRef.current = pick;
+
+        const spot = document.createElement('div');
+        pickr.getRoot().app.querySelector('.pcr-interaction').before(spot);
+        setRecentSpot(spot);
 
         pickrRef.current = pickr;
         setPickrInstance(pickr);
@@ -188,6 +195,22 @@ export const ColorPicker = ({ color, onChange, onActivate, label }) => {
         <label className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
           {label}
         </label>
+      )}
+      {recentSpot && recentColors && createPortal(
+        <div className="pcr-recent">
+          {recentColors.map((recent) => (
+            <button
+              key={recent}
+              type="button"
+              className="swatch-hover"
+              aria-label={`recent color ${recent}`}
+              title={recent}
+              style={{ backgroundColor: recent }}
+              onClick={() => pickRef.current?.(recent)}
+            />
+          ))}
+        </div>,
+        recentSpot
       )}
     </div>
   );

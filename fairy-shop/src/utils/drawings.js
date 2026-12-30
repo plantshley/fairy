@@ -8,7 +8,7 @@
 import { BODY, restack } from './stacking';
 
 const LEGACY_GROUP = 'legacy';
-export const DESIGN_VERSION = 2;
+export const DESIGN_VERSION = 3;
 
 export const isGroupLine = (line) => !line.attachedTo && !line.eraseAll;
 const groupOf = (line) => line.groupId || LEGACY_GROUP;
@@ -202,13 +202,27 @@ const convertStep = (step) => {
   return { ...step, ...restack([...behind.map((o) => o.id), BODY, ...front.map((item) => item.id)], placedObjects, lines) };
 };
 
+// Parts used to stretch their outlines. Older ones keep the look they were saved
+// with until someone resizes them. Resizing a flipped part also used to save
+// negative scales, so its flip was the two combined.
+const addArtScale = (step) => ({
+  ...step,
+  placedObjects: (step.placedObjects ?? []).map((object) => {
+    const scaleX = Math.abs(object.scaleX || 1);
+    const flipped = !!object.flipped !== (object.scaleX < 0);
+    return { ...object, scaleX, flipped, artScale: object.artScale ?? { x: scaleX, y: Math.abs(object.scaleY || 1) } };
+  }),
+});
+
 /** Brings a saved design, with its undo and redo steps, up to the current format. */
 export const convertDesign = (design) => {
-  if ((design.version ?? 1) >= DESIGN_VERSION) return design;
+  const version = design.version ?? 1;
+  if (version >= DESIGN_VERSION) return design;
+  const convert = (step) => addArtScale(version < 2 ? convertStep(step) : step);
   return {
-    ...convertStep(design),
+    ...convert(design),
     version: DESIGN_VERSION,
-    history: (design.history ?? []).map(convertStep),
-    redoHistory: (design.redoHistory ?? []).map(convertStep),
+    history: (design.history ?? []).map(convert),
+    redoHistory: (design.redoHistory ?? []).map(convert),
   };
 };

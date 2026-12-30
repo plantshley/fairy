@@ -14,6 +14,7 @@ export const resizeDesign = (from, to) => {
     // Not width and height: strokes attached to a part are drawn inside its scale.
     scaleX: (object.scaleX || 1) * scale,
     scaleY: (object.scaleY || 1) * scale,
+    ...(object.artScale && { artScale: { x: object.artScale.x * scale, y: object.artScale.y * scale } }),
   }));
 
   // Attached strokes are relative to their part, so they follow it already.
