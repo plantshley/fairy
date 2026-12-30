@@ -19,8 +19,7 @@ const examples = (slug) => [1, 2, 3].map((n) => getAssetPath(`/customs/${slug}-$
 const drawing = (slug) => getAssetPath(`/customs/body-${slug}.webp`);
 
 // builderIds: matching body ids from the Build page (see bodyTypes in BuildYourOwnV2.jsx).
-// drawing: a small, cropped copy of that body's SVG. Kirapillar isn't on the Build
-// page, so its drawing is three Kirarin bodies.
+// drawing: a small, cropped copy of that body's SVG.
 export const BODY_SHAPES = [
   { value: 'Impy Friend', builderIds: ['imp'], drawing: drawing('impy'), examples: examples('impy') },
   { value: 'Lovely Friend', builderIds: ['lovely'], drawing: drawing('lovely'), examples: examples('lovely') },
@@ -31,7 +30,7 @@ export const BODY_SHAPES = [
   { value: 'Kirarin Friend', builderIds: ['kirarin'], drawing: drawing('kirarin'), examples: examples('kirarin') },
   { value: 'Sylph Friend', builderIds: ['sylph'], drawing: drawing('sylph'), examples: examples('sylph') },
   { value: 'Toodie Frootie Friend', builderIds: ['frootie'], drawing: drawing('toodie'), examples: examples('toodie') },
-  { value: 'Kirapillar Friend', builderIds: [], drawing: drawing('kirapillar'), examples: examples('kirapillar') },
+  { value: 'Kirapillar Friend', builderIds: ['kirapillar'], drawing: drawing('kirapillar'), examples: examples('kirapillar') },
   { value: 'Other', builderIds: [], examples: [] },
 ];
 

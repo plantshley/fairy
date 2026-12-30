@@ -46,9 +46,14 @@ export const BodyTypeTabContent = ({
         {bodyTypes.map((body) => (
           <button
             key={body.id}
-            className={`p-1 rounded-lg transition-all shadow-md aspect-square flex flex-col items-center justify-center ${
+            className={`p-1 rounded-lg transition-all shadow-md flex items-center justify-center ${
+              // The last row has room for three at 4 across, and one at 5 across.
+              body.wide
+                ? 'col-span-full sm:col-span-3 md:col-span-1 gap-2 md:gap-0 md:flex-col md:aspect-square'
+                : 'flex-col aspect-square'
+            } ${
               selectedBody?.id === body.id
-                ? 'ring-2 ring-offset-1 scale-105'
+                ? body.wide ? 'ring-2 ring-inset' : 'ring-2 ring-offset-1 scale-105'
                 : 'active:scale-95'
             }`}
             style={{
@@ -62,7 +67,7 @@ export const BodyTypeTabContent = ({
             }}
             onClick={() => onBodySelect(body)}
           >
-            <div className="text-2xl sm:text-3xl mb-0.5">{body.emoji}</div>
+            <div className={`text-2xl sm:text-3xl ${body.wide ? 'md:mb-0.5' : 'mb-0.5'}`}>{body.emoji}</div>
             <div
               className="text-[10px] sm:text-xs md:text-sm font-semibold leading-tight text-center"
               style={{ color: 'var(--text-primary)' }}

@@ -43,7 +43,8 @@ import { resizeDesign } from '../utils/resizeDesign';
 import { cameFromForm, savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
-// Body types with SVG files (using versions with "2" in filename for canvas)
+// Body types with SVG files (using versions with "2" in filename for canvas).
+// wide: the button fills the last row of the panel.
 const bodyTypes = [
   { id: 'kirarin', name: 'Kirarin', emoji: '🦄', svgPath: getAssetPath('/build-svgs/body-kirarin.svg') },
   { id: 'frootie', name: 'Toodie Frootie', emoji: '🍋', svgPath: getAssetPath('/build-svgs/body-frootie.svg') },
@@ -54,6 +55,7 @@ const bodyTypes = [
   { id: 'imp', name: 'Imp', emoji: '🐾', svgPath: getAssetPath('/build-svgs/body-imp.svg') },
   { id: 'tenshi-point', name: 'Tenshi (pointy)', emoji: '🪽', svgPath: getAssetPath('/build-svgs/body-tenshi-point.svg') },
   { id: 'tenshi-round', name: 'Tenshi (round)', emoji: '😇', svgPath: getAssetPath('/build-svgs/body-tenshi-round.svg') },
+  { id: 'kirapillar', name: 'Kirapillar', emoji: '🐛', svgPath: getAssetPath('/build-svgs/body-kirapillar.svg'), wide: true },
 ];
 
 // Parts to add (preview uses v1, canvas uses white2)
@@ -2568,7 +2570,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   {bodyTypes.map((body) => (
                     <button
                       key={body.id}
-                      className={`p-1 rounded-2xl shadow-md aspect-square flex flex-col items-center justify-center ${
+                      className={`rounded-2xl shadow-md flex items-center justify-center ${
+                        body.wide ? 'col-span-full gap-2 px-1 py-2' : 'p-1 aspect-square flex-col'
+                      } ${
                         selectedBody?.id === body.id
                           ? 'ring-2 ring-offset-2'
                           : 'soft-hover'
@@ -2580,7 +2584,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       }}
                       onClick={() => handleBodySelect(body)}
                     >
-                      <div className="text-3xl mb-1">{body.emoji}</div>
+                      <div className={`text-3xl ${body.wide ? '' : 'mb-1'}`}>{body.emoji}</div>
                       <div className="text-xs font-semibold leading-tight" style={{ color: 'var(--text-primary)' }}>
                         {body.name}
                       </div>
