@@ -2628,7 +2628,7 @@ export const BuildYourOwn = ({ currentTheme }) => {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.8 }}
       >
-        {currentTheme?.decorations?.[0] || '～ ♡'} feel free to share your creations on instagram and tag me{' '}
+        {currentTheme?.decorations?.[0] || '～ ♡'} feel free to share your creations on Instagram and tag me{' '}
         <a
           href="https://www.instagram.com/kirametki/"
           target="_blank"

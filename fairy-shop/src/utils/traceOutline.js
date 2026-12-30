@@ -1,14 +1,9 @@
-// Finds the lines in a part's art. steadyOutline.js explains what they're for.
+// Finds the edges of a part's ink. steadyOutline.js explains what they're for.
 // This runs in a worker, so it can't use the page.
 
 const DARK = 100; // Same light and dark limit as the coloring code.
-const THICKEST_LINE = 1.35; // Times the usual line thickness. The rest is solid.
-const DEEP = 1.7; // Solid areas keep their exact shape against the fill where they're this thick.
-const STUB = 3.2; // Longest stub at a corner, in half line thicknesses.
-export const PAD = 4; // Empty pixels around the enlarged art.
-
-// Eyes whose highlights sit in one solid area. The dark between them isn't line art.
-const HIGHLIGHTS = new Set(['eyes_3', 'eyes_6', 'eyes_7', 'eyes_11', 'eyes_15', 'eyes_17']);
+export const PAD = 8; // Empty pixels around the enlarged art.
+const SPACING = 0.8; // Between the points on an edge, in art pixels.
 
 // Distance from each pixel to the closest one in the set, and which one that is.
 const distancesTo = (inSet, w, h) => {
@@ -79,101 +74,6 @@ const areasOf = (inSet, w) => {
   return [area, count];
 };
 
-// Thins shapes to lines one pixel wide (Zhang-Suen).
-const thin = (shape, w) => {
-  const line = Uint8Array.from(shape);
-  const pixels = [];
-  line.forEach((on, i) => { if (on) pixels.push(i); });
-  const canGo = (i, pass) => {
-    const [a, b, c, d, e, f, g, h] = [line[i - w], line[i - w + 1], line[i + 1], line[i + w + 1], line[i + w], line[i + w - 1], line[i - 1], line[i - w - 1]];
-    const count = a + b + c + d + e + f + g + h;
-    if (count < 2 || count > 6) return false;
-    const starts = (b & ~a) + (c & ~b) + (d & ~c) + (e & ~d) + (f & ~e) + (g & ~f) + (h & ~g) + (a & ~h);
-    if (starts !== 1) return false;
-    return pass === 0 ? !(a & c & e) && !(c & e & g) : !(a & c & g) && !(a & e & g);
-  };
-  const onEdge = (i) => !(line[i - w] && line[i + 1] && line[i + w] && line[i - 1] && line[i - w + 1] && line[i + w + 1] && line[i + w - 1] && line[i - w - 1]);
-  let edge = pixels.filter(onEdge);
-  const queued = new Uint8Array(line.length);
-  while (edge.length) {
-    const opened = [];
-    for (const pass of [0, 1]) {
-      const removed = edge.filter((i) => line[i] && canGo(i, pass));
-      removed.forEach((i) => { line[i] = 0; });
-      opened.push(...removed);
-    }
-    if (!opened.length) break;
-    // Only pixels next to a removed one can change in the next round.
-    const next = [];
-    for (const i of opened) {
-      for (const j of [i - w - 1, i - w, i - w + 1, i - 1, i + 1, i + w - 1, i + w, i + w + 1]) {
-        if (line[j] && !queued[j]) { queued[j] = 1; next.push(j); }
-      }
-    }
-    next.forEach((i) => { queued[i] = 0; });
-    edge = next;
-  }
-  return line;
-};
-
-const neighborsOn = (line, w, i) => {
-  const near = [i - w, i + 1, i + w, i - 1].filter((j) => line[j]);
-  // A diagonal only counts when there's no way around by the sides.
-  for (const [dy, dx] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
-    if (line[i + dy * w + dx] && !line[i + dy * w] && !line[i + dx]) near.push(i + dy * w + dx);
-  }
-  return near;
-};
-
-// Splits thinned lines into chains of pixels that run between ends and crossings.
-const chainsOf = (line, w) => {
-  const pixels = [];
-  line.forEach((on, i) => { if (on) pixels.push(i); });
-  const near = new Map(pixels.map((i) => [i, neighborsOn(line, w, i)]));
-  const used = new Set();
-  const chains = [];
-  const follow = (start, next) => {
-    const chain = [start];
-    let before = start;
-    let at = next;
-    for (;;) {
-      used.add(`${before},${at}`).add(`${at},${before}`);
-      chain.push(at);
-      if (at === start || near.get(at).length !== 2) break;
-      const onward = near.get(at).find((j) => j !== before);
-      if (used.has(`${at},${onward}`)) break;
-      [before, at] = [at, onward];
-    }
-    chains.push({ pixels: chain, ends: [near.get(start).length, near.get(at).length] });
-  };
-  const visit = (i) => near.get(i).forEach((j) => { if (!used.has(`${i},${j}`)) follow(i, j); });
-  pixels.filter((i) => near.get(i).length !== 2).forEach((i) => {
-    if (near.get(i).length) visit(i);
-    else chains.push({ pixels: [i], ends: [0, 0] });
-  });
-  pixels.forEach(visit); // What's left are closed loops.
-  return chains;
-};
-
-// Thinning leaves short whiskers where a line turns or ends. They add nothing.
-const trimWhiskers = (line, w, depth) => {
-  for (let round = 0; round < 4; round++) {
-    let trimmed = false;
-    for (const { pixels, ends } of chainsOf(line, w)) {
-      if ((ends[0] === 1) === (ends[1] === 1)) continue;
-      const path = ends[0] === 1 ? pixels : [...pixels].reverse();
-      if ((ends[0] === 1 ? ends[1] : ends[0]) < 3) continue;
-      const tip = path[0];
-      const root = path.at(-1);
-      const reach = Math.hypot((tip % w) - (root % w), Math.floor(tip / w) - Math.floor(root / w)) + depth[tip];
-      if (reach > depth[root] * 1.25 + 1) continue;
-      path.slice(0, -1).forEach((i) => { line[i] = 0; });
-      trimmed = true;
-    }
-    if (!trimmed) return;
-  }
-};
-
 // The edge of the area where the field is below a level, as closed paths.
 const contours = (field, w, h, level) => {
   const next = new Map();
@@ -200,7 +100,7 @@ const contours = (field, w, h, level) => {
     const t = (level - field[i]) / (field[j] - field[i]);
     const x = i % w;
     const y = Math.floor(i / w);
-    return point & 1 ? { x, y: y + t, r: 0 } : { x: x + t, y, r: 0 };
+    return point & 1 ? { x, y: y + t } : { x: x + t, y };
   };
   const paths = [];
   while (next.size) {
@@ -217,113 +117,99 @@ const contours = (field, w, h, level) => {
   return paths;
 };
 
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const percentile = (values, share) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * share)];
 
-// Where lines meet, the traced middle bends toward the line that joins from the
-// side. That bend would show as a kink on a big part, so lines that carry on
-// through a crossing get a smooth curve there and the others end on it.
-const smoothCrossings = (strokes) => {
-  const crossings = new Map();
-  strokes.forEach((stroke) => stroke.nodes.forEach((node, end) => {
-    if (!crossings.has(node)) crossings.set(node, []);
-    crossings.get(node).push({ stroke, end });
-  }));
-  for (const arms of crossings.values()) {
-    if (arms.length < 3) continue;
-    const reach = 2 * Math.max(...arms.map(({ stroke, end }) => stroke.points.at(end ? -1 : 0).r));
-    // Each arm from the crossing outward: where it's clear of the others, and its direction there.
-    const clear = arms.map(({ stroke, end }) => {
-      const path = end ? [...stroke.points].reverse() : stroke.points;
-      let length = 0;
-      let at = 0;
-      while (at < path.length - 1 && length < reach) { length += distance(path[at], path[at + 1]); at++; }
-      if (at > path.length / 2) return null;
-      let ahead = at;
-      let more = 0;
-      while (ahead < path.length - 1 && more < reach) { more += distance(path[ahead], path[ahead + 1]); ahead++; }
-      if (more < reach / 2) return null;
-      return { path, at, x: (path[ahead].x - path[at].x) / distance(path[ahead], path[at]), y: (path[ahead].y - path[at].y) / distance(path[ahead], path[at]) };
-    });
-    const isFree = ({ stroke }) => stroke.ends.includes(1);
-    let best = null;
-    clear.forEach((a, i) => clear.forEach((b, j) => {
-      if (!a || !b || j <= i) return;
-      const turn = a.x * b.x + a.y * b.y;
-      // An outline carries on past a lash or a handle, even when they line up better.
-      const free = [i, j].filter((k) => isFree(arms[k])).length;
-      const score = turn + free;
-      // The lash can pull the outline into a corner, so that counts as carrying on too.
-      const limit = !free && arms.some((arm, k) => isFree(arm) && clear[k]) ? 0.2 : -0.6;
-      if (turn < limit && (!best || score < best.score)) best = { i, j, score };
-    }));
-    if (!best) continue;
-    const [a, b] = [clear[best.i], clear[best.j]];
-    const [from, to] = [a.path[a.at], b.path[b.at]];
-    const pull = distance(from, to);
-    const curve = Array.from({ length: 13 }, (_, k) => {
-      const t = k / 12;
-      const [h1, h2, h3, h4] = [2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2];
-      return {
-        x: h1 * from.x - h2 * pull * a.x + h3 * to.x + h4 * pull * b.x,
-        y: h1 * from.y - h2 * pull * a.y + h3 * to.y + h4 * pull * b.y,
-        r: from.r + (to.r - from.r) * t,
-      };
-    });
-    const middle = curve[6];
-    const replace = ({ stroke, end }, path) => { stroke.points = end ? path.reverse() : path; };
-    const [fromMiddle, toMiddle] = [curve.slice(0, 7).reverse(), curve.slice(6)];
-    if (arms[best.i].stroke === arms[best.j].stroke) { // A loop that starts and ends here.
-      replace(arms[best.i], [...fromMiddle, ...a.path.slice(a.at + 1, a.path.length - b.at - 1), ...toMiddle.reverse()]);
-    } else {
-      replace(arms[best.i], [...fromMiddle, ...a.path.slice(a.at + 1)]);
-      replace(arms[best.j], [...toMiddle, ...b.path.slice(b.at + 1)]);
-    }
-    arms.forEach((arm, k) => {
-      if (k === best.i || k === best.j) return;
-      const path = arm.end ? [...arm.stroke.points].reverse() : arm.stroke.points;
-      replace(arm, [{ ...middle }, ...path.filter((q, n) => n === path.length - 1 || distance(q, middle) > middle.r)]);
-    });
-  }
+const between = (value, from, to) => {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
 };
 
-// Evens out the pixel steps. The ends of an open path stay put.
-const smooth = (path, rounds, closed) => {
-  let points = path;
+// Softens the steps between pixels.
+const blur = (field, w, h, sigma) => {
+  const reach = Math.ceil(sigma * 3);
+  const weights = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
+  const total = weights.reduce((sum, value) => sum + value, 0);
+  const pass = (source, step, along, across, other) => {
+    const result = new Float32Array(source.length);
+    for (let a = 0; a < across; a++) {
+      for (let b = 0; b < along; b++) {
+        let sum = 0;
+        for (let k = -reach; k <= reach; k++) {
+          const at = Math.max(0, Math.min(along - 1, b + k));
+          sum += source[a * other + at * step] * weights[k + reach];
+        }
+        result[a * other + b * step] = sum / total;
+      }
+    }
+    return result;
+  };
+  return pass(pass(field, 1, w, h, w), w, h, w, 1);
+};
+
+// Points at even distances around a closed path.
+const evenly = (path, spacing) => {
+  const lengths = path.map((p, i) => {
+    const q = path[(i + 1) % path.length];
+    return Math.hypot(q.x - p.x, q.y - p.y);
+  });
+  const total = lengths.reduce((sum, value) => sum + value, 0);
+  const count = Math.max(8, Math.round(total / spacing));
+  const points = [];
+  let i = 0;
+  let passed = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (total * k) / count;
+    while (i < path.length - 1 && passed + lengths[i] < target) { passed += lengths[i]; i++; }
+    const t = lengths[i] ? (target - passed) / lengths[i] : 0;
+    const q = path[(i + 1) % path.length];
+    points.push({ x: path[i].x + (q.x - path[i].x) * t, y: path[i].y + (q.y - path[i].y) * t });
+  }
+  return points;
+};
+
+// Averages each value with its neighbors around a closed path, but not across a corner.
+const smoothValues = (values, rounds, corners = []) => {
+  const count = values.length;
+  let result = values;
   for (let round = 0; round < rounds; round++) {
-    const last = points.length - 1;
+    result = result.map((value, i) => {
+      const [a, b] = [(i || count) - 1, (i + 1) % count];
+      return ((corners[a] ? value : result[a]) + 2 * value + (corners[b] ? value : result[b])) / 4;
+    });
+  }
+  return result;
+};
+
+// The smallest (or, with Math.max, largest) of the values within reach of each one,
+// up to the corners on each side.
+const extremes = (values, reach, pick, corners = []) => values.map((_, i) => {
+  let found = values[i];
+  for (const way of [1, values.length - 1]) {
+    for (let k = 1, at = i; k <= reach && !corners[at]; k++) {
+      at = (at + way) % values.length;
+      if (!corners[at]) found = pick(found, values[at]);
+    }
+  }
+  return found;
+});
+
+// Evens out a wobbly path. Every other round pushes back out, so small shapes
+// don't shrink (Taubin smoothing).
+const smoothPath = (path, rounds) => {
+  let points = path;
+  for (let round = 0; round < rounds * 2; round++) {
+    const amount = round % 2 ? -0.53 : 0.5;
     points = points.map((p, i) => {
-      if (!closed && (i === 0 || i === last)) return p;
-      const a = points[i === 0 ? last : i - 1];
-      const b = points[i === last ? 0 : i + 1];
-      return { x: (a.x + 2 * p.x + b.x) / 4, y: (a.y + 2 * p.y + b.y) / 4, r: (a.r + 2 * p.r + b.r) / 4 };
+      const a = points.at(i - 1);
+      const b = points[(i + 1) % points.length];
+      return { x: p.x + amount * ((a.x + b.x) / 2 - p.x), y: p.y + amount * ((a.y + b.y) / 2 - p.y) };
     });
   }
   return points;
 };
 
-// Drops points that sit on the straight line between their neighbors.
-const simplify = (points, tolerance) => {
-  if (points.length < 3) return points;
-  const a = points[0];
-  const b = points.at(-1);
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  let worst = 0;
-  let at = 0;
-  for (let i = 1; i < points.length - 1; i++) {
-    const p = points[i];
-    const t = length ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length ** 2)) : 0;
-    const off = Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y)) + Math.abs(p.r - a.r - t * (b.r - a.r));
-    if (off > worst) { worst = off; at = i; }
-  }
-  if (worst <= tolerance) return [a, b];
-  return [...simplify(points.slice(0, at + 1), tolerance), ...simplify(points.slice(at), tolerance).slice(1)];
-};
-
-const percentile = (values, share) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * share)];
-
 /** Traces a part's enlarged art. Returns null for a part with no fill or no lines. */
-export const tracePixels = ({ data, w, h, zoom, crop, type }) => {
-  const highlights = HIGHLIGHTS.has(type);
+export const tracePixels = ({ data, w, h, zoom, crop }) => {
   const size = w * h;
   const shade = (i) => Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
   const alpha = (i) => data[i * 4 + 3];
@@ -357,96 +243,168 @@ export const tracePixels = ({ data, w, h, zoom, crop, type }) => {
 
   const outside = distancesTo(dark.map((on) => 1 - on), w, h);
   const depth = outside.distance.map((d) => Math.max(0, d - 0.5));
-  const line = thin(dark, w);
-  trimWhiskers(line, w, depth);
-  const chains = chainsOf(line, w);
-
   const [area, areas] = areasOf(dark, w);
 
-  // The usual line thickness, from the largest amount of line close to one size.
-  const radii = chains.flatMap(({ pixels }) => pixels.map((i) => depth[i]));
-  if (!radii.length) return null; // Only specks, too small to thin to a line.
-  const lineRadius = percentile(radii, 0.3);
-  const lineLimit = lineRadius * THICKEST_LINE;
-
-  // A dark area with next to no line in it, like a pupil or a seed, just resizes.
-  const lineLength = new Float64Array(areas + 1);
-  chains.forEach(({ pixels }) => pixels.forEach((i) => { if (depth[i] <= lineLimit) lineLength[area[i]]++; }));
-  const isLoose = (n) => lineLength[n] < lineRadius * 9;
-
-  const hasLoose = dark.some((on, i) => on && isLoose(area[i]));
-
-  // Solid areas: too thick for a line, and not just the bulge where lines meet.
-  const thick = dark.map((on, i) => (on && !isLoose(area[i]) && depth[i] > lineLimit ? 1 : 0));
-  const [thickArea, thickAreas] = areasOf(thick, w);
-  const thickest = new Float32Array(thickAreas + 1);
-  const thickLength = new Float32Array(thickAreas + 1);
+  // A round or short dark area with no fill inside, like a pupil or a seed, just resizes.
+  const areaSize = new Float64Array(areas + 1);
+  const areaDepth = new Float64Array(areas + 1);
   for (let i = 0; i < size; i++) {
-    thickest[thickArea[i]] = Math.max(thickest[thickArea[i]], depth[i]);
-    if (line[i]) thickLength[thickArea[i]]++;
+    areaSize[area[i]]++;
+    areaDepth[area[i]] = Math.max(areaDepth[area[i]], depth[i]);
   }
-  const thickEnd = new Uint8Array(thickAreas + 1); // Ends wider than a line, like a lash or a dot.
-  chains.forEach(({ pixels, ends }) => {
-    [pixels[0], pixels.at(-1)].forEach((i, end) => { if (ends[end] === 1 && depth[i] > lineRadius * 1.5) thickEnd[thickArea[i]] = 1; });
-  });
-  const isSolid = (i) => thick[i] && (thickEnd[thickArea[i]] || thickest[thickArea[i]] > lineRadius * 2.3 || thickLength[thickArea[i]] > lineRadius * 9);
+  const isLoose = (n) => areaSize[n] < 8 * Math.PI * areaDepth[n] ** 2;
 
-  // Marks what resizes exactly: deep solid areas, and short pieces of dark inside
-  // the fill that belong to them, like the bits between two highlights in an eye.
-  const exact = new Uint8Array(size);
-  const mark = (i, radius) => {
-    const reach = Math.ceil(radius);
-    for (let dy = -reach; dy <= reach; dy++) {
-      for (let dx = -reach; dx <= reach; dx++) {
-        const j = i + dy * w + dx;
-        if (dx * dx + dy * dy <= radius * radius && j >= 0 && j < size) exact[j] = 1;
-      }
-    }
+  // How much ink is at each pixel, from 0 to 1. The edge at one half is where the
+  // coloring code changes from fill to outline.
+  const ink = new Float32Array(size);
+  for (let i = 0; i < size; i++) ink[i] = (alpha(i) / 255) * Math.max(0, Math.min(1, (DARK + 60 - shade(i)) / 120));
+  const paper = blur(ink, w, h, zoom * 0.55).map((value) => 1 - value);
+  const depthAt = (x, y) => {
+    const left = Math.max(0, Math.min(w - 2, Math.floor(x)));
+    const top = Math.max(0, Math.min(h - 2, Math.floor(y)));
+    const [fx, fy, i] = [x - left, y - top, top * w + left];
+    return (depth[i] * (1 - fx) + depth[i + 1] * fx) * (1 - fy) + (depth[i + w] * (1 - fx) + depth[i + w + 1] * fx) * fy;
   };
-  const belongsToSolid = ({ pixels }) => {
-    if (!highlights && (pixels.length > lineRadius * 12 || !pixels.some(isSolid))) return false;
-    if (highlights && pixels.length > lineRadius * 25) return false;
-    return pixels.filter((i) => toOpen[i] > depth[i] + lineRadius).length > pixels.length * (highlights ? 0.6 : 0.99);
-  };
-  chains.forEach((chain) => {
-    const whole = belongsToSolid(chain);
-    chain.pixels.forEach((i) => { if (whole || (highlights ? depth[i] > lineRadius * 1.15 : isSolid(i) && depth[i] > lineRadius * DEEP)) mark(i, depth[i] + 1); });
-  });
 
-  const toPart = (p) => ({ x: (p.x - PAD + 0.5) / zoom - crop.w / 2, y: (p.y - PAD + 0.5) / zoom - crop.h / 2, r: p.r / zoom });
-  const strokes = chains.filter((chain) => !isLoose(area[chain.pixels[0]]) && !belongsToSolid(chain)).map(({ pixels, ends }) => {
-    const stub = ends.includes(1) && Math.max(...ends) > 2 && pixels.length < lineRadius * STUB
-      && !isSolid(pixels[ends[0] === 1 ? 0 : pixels.length - 1]);
-    const raw = pixels.map((i) => ({ x: i % w, y: Math.floor(i / w), r: stub ? depth[i] : Math.min(depth[i], lineLimit) }));
-    return { points: smooth(raw, Math.round(zoom * 2)), nodes: [pixels[0], pixels.at(-1)], ends, stub };
+  const step = SPACING * zoom;
+  const edges = contours(paper, w, h, 0.5).map((raw) => {
+    const points = smoothPath(evenly(raw, step), 24);
+    const count = points.length;
+    const inside = points.reduce((sum, p, i) => {
+      const q = points[(i + 1) % count];
+      return sum + p.x * q.y - q.x * p.y;
+    }, 0) / 2;
+    if (Math.abs(inside) < (zoom * 1.5) ** 2) return null; // A speck.
+    // Which way is into the ink.
+    const angles = [];
+    points.forEach((p, i) => {
+      const a = points.at(i - 1);
+      const b = points[(i + 1) % count];
+      angles.push(Math.atan2(b.y - a.y, b.x - a.x));
+    });
+    const normals = angles.map((angle) => ({ x: -Math.sin(angle), y: Math.cos(angle) }));
+    const deeper = normals.reduce((sum, n, i) => (
+      sum + depthAt(points[i].x + n.x * zoom, points[i].y + n.y * zoom) - depthAt(points[i].x - n.x * zoom, points[i].y - n.y * zoom)
+    ), 0);
+    if (deeper < 0) normals.forEach((n) => { n.x = -n.x; n.y = -n.y; });
+    // Half the thickness of the ink here: the largest circle that touches this point.
+    const reach = zoom * 30;
+    const halves = points.map((p, i) => {
+      let at = zoom * 0.5;
+      while (at < reach && depthAt(p.x + normals[i].x * at, p.y + normals[i].y * at) > at * 0.93 - zoom * 0.35) at += 0.5;
+      return (at * 1.93 - zoom * 0.35) / 2; // The center comes a little before that.
+    });
+    // A step into the ink from here is in the dark area this edge belongs to.
+    const owner = points.map((p, i) => area[Math.round(p.y + normals[i].y * zoom) * w + Math.round(p.x + normals[i].x * zoom)]).find(Boolean);
+    const facesFill = points.map((p, i) => {
+      const at = Math.round(p.y - normals[i].y * zoom * 1.5) * w + Math.round(p.x - normals[i].x * zoom * 1.5);
+      return !!light[at];
+    });
+    return { points, angles, normals, halves, facesFill, owner };
+  }).filter(Boolean);
+  edges.forEach((edge) => {
+    edge.loose = !edge.owner || (isLoose(edge.owner) && edges.filter(({ owner }) => owner === edge.owner).length === 1);
   });
-  smoothCrossings(strokes);
-  const paths = strokes.map(({ points: traced, ends, stub }) => {
-    const points = simplify(traced.map(toPart), 0.06);
-    // A stub at a corner, like the tip of a star, stays the size of the line.
-    if (stub) return { points: ends[0] === 1 ? points.reverse() : points, tips: [null, null], stub };
-    // Which way an end points, so its tip stays where the art puts it.
-    const tip = (end) => {
-      if (ends[end] !== 1) return null;
-      const outward = end ? points : [...points].reverse();
-      const last = outward.at(-1);
-      const back = outward.findLast((p) => distance(p, last) > last.r) ?? outward[0];
-      const reach = distance(last, back);
-      return reach ? { x: (last.x - back.x) / reach, y: (last.y - back.y) / reach } : null;
+  const lined = edges.filter((edge) => !edge.loose);
+  if (!lined.length) return null; // Nothing but specks and solid shapes.
+
+  // The usual half line thickness, from the largest amount of line close to one size.
+  const lineRadius = percentile(lined.flatMap((edge) => edge.halves), 0.35);
+  const lineLimit = lineRadius * 1.25;
+
+  const toPart = (p) => ({ x: (p.x - PAD + 0.5) / zoom - crop.w / 2, y: (p.y - PAD + 0.5) / zoom - crop.h / 2 });
+  const shapes = edges.map(({ points, angles, normals, halves, facesFill, loose }) => {
+    if (loose) return { loose, points: points.map((p) => ({ ...toPart(p), nx: 0, ny: 0, r: 0 })) };
+    const count = points.length;
+    const near = (i) => (i + count) % count;
+    const turnBetween = (i, j) => Math.atan2(Math.sin(angles[j] - angles[i]), Math.cos(angles[j] - angles[i]));
+    // Positive turns go toward the ink, like the tip of a line does.
+    const inward = Math.sign(normals[0].x * -Math.sin(angles[0]) + normals[0].y * Math.cos(angles[0]));
+
+    // Corners that point into the ink, like where a lash meets its eye.
+    const wide = Math.min(Math.floor(count / 6), Math.round((zoom * 4.2) / step));
+    const bendAt = (i, reach) => {
+      let turn = 0;
+      for (let k = -reach; k < reach; k++) turn -= turnBetween(near(i + k), near(i + k + 1)) * inward;
+      return turn;
     };
-    return { points, tips: [tip(0), tip(1)], stub };
+    const bends = angles.map((_, i) => bendAt(i, wide));
+    // A corner turns mostly in its middle. A small round shape turns evenly.
+    const middle = Math.max(1, Math.round(wide / 2));
+    const sharpness = bends.map((bend, i) => (bend < 0.45 ? 0 : between(bend, 0.45, 0.8) * between(bendAt(i, middle) / bend, 0.55, 0.72)));
+    const corners = bends.map((bend, i) => {
+      if (!sharpness[i]) return false;
+      for (let k = -wide; k <= wide; k++) if (bends[near(i + k)] > bend || (bends[near(i + k)] === bend && k < 0)) return false;
+      return true;
+    });
+
+    // Lines measure thicker where they meet, which isn't part of their shape.
+    const joinReach = Math.min(Math.floor(count / 4), Math.round((lineRadius * 2.2) / step));
+    const limited = halves.map((half) => Math.min(half, lineLimit));
+    const lineRadii = smoothValues(extremes(extremes(limited, joinReach, Math.min), joinReach, Math.max), 24);
+    // Solid areas keep their shape against the fill, so highlights don't grow. They
+    // measure thinner next to a corner, so short dips in the thickness don't count.
+    const solid = halves.map((half, i) => (facesFill[i] ? between(half, lineRadius * 1.7, lineRadius * 2.4) : 0));
+    const wholeReach = Math.round(joinReach * 1.5);
+    const solidNear = smoothValues(
+      extremes(extremes(solid, wholeReach, Math.max, corners), wholeReach, Math.min, corners), Math.round((zoom * 3.5 / step) ** 2 * 2), corners,
+    );
+    const radii = lineRadii.map((radius, i) => Math.min(radius, limited[i]) * (1 - solidNear[i]));
+    const evenRadii = smoothValues(radii, 6, corners);
+
+    // Both sides of a corner move by their own amount, and the corner goes where they meet.
+    const joins = points.map(() => null);
+    corners.forEach((isCorner, i) => {
+      if (!isCorner) return;
+      const side = (at) => ({ x: -normals[at].x, y: -normals[at].y, r: radii[at] / zoom });
+      const sides = [side(near(i - wide)), side(near(i + wide))];
+      // How much ink is behind the corner, so it never moves past the other side.
+      // Lines that fork aren't quite straight ahead, so this looks to each side too.
+      const toward = Math.atan2(-sides[0].y - sides[1].y, -sides[0].x - sides[1].x);
+      const inkAt = (angle) => {
+        let ink = zoom;
+        while (ink < zoom * 30 && depthAt(points[i].x + Math.cos(angle) * ink, points[i].y + Math.sin(angle) * ink) > zoom * 0.25) ink += 0.5;
+        return ink;
+      };
+      const ink = Math.max(...[-0.2, 0, 0.2].map((turn) => inkAt(toward + turn) * Math.cos(turn)));
+      const room = { x: Math.cos(toward), y: Math.sin(toward), ink: ink / zoom, r: lineRadii[i] / zoom };
+      const reach = Math.min(Math.floor(count / 2) - 1, Math.round(wide * 1.8));
+      for (let k = -reach; k <= reach; k++) {
+        const amount = (1 - between(Math.abs(k), wide, reach)) * sharpness[i];
+        const at = near(i + k);
+        if (!joins[at] || joins[at].amount < amount) joins[at] = { amount, sides, room };
+      }
+    });
+
+    // The end of a line stays where it is, so a lash doesn't get shorter.
+    const span = Math.min(Math.floor(count / 2) - 2, Math.round((lineRadius * 1.9) / step));
+    const turns = angles.map((_, i) => {
+      let turn = 0;
+      for (let k = -span; k < span; k++) turn += turnBetween(near(i + k), near(i + k + 1));
+      return turn * inward;
+    });
+    const tips = points.map(() => null);
+    turns.forEach((turn, i) => {
+      if (turn < 2.4 || halves[i] > lineLimit * 1.3) return;
+      for (let k = -span; k <= span; k++) if (turns[near(i + k)] > turn || (turns[near(i + k)] === turn && k < 0)) return;
+      const reach = Math.min(Math.floor(count / 2) - 1, span * 3);
+      for (let k = -reach; k <= reach; k++) {
+        const amount = 1 - between(Math.abs(k), span, reach);
+        const at = near(i + k);
+        if (!tips[at] || tips[at].amount < amount) tips[at] = { amount, x: -normals[i].x, y: -normals[i].y, r: evenRadii[i] / zoom };
+      }
+    });
+    return {
+      loose,
+      points: points.map((p, i) => ({ ...toPart(p), nx: -normals[i].x, ny: -normals[i].y, r: evenRadii[i] / zoom, join: joins[i], tip: tips[i] })),
+    };
   });
 
-  const beyondLines = depth.map((d, i) => (isSolid(i) ? -d : -Math.min(dark[i] ? d : 0, lineLimit)));
-  const shapes = contours(beyondLines, w, h, -lineLimit - 0.001).map((path) => simplify(smooth(path, Math.round(zoom * 2), true).map(toPart), 0.06));
-
-  const toDark = distancesTo(dark, w, h);
   const mask = (alphaAt) => {
     const alphas = new Uint8ClampedArray(size);
     for (let i = 0; i < size; i++) alphas[i] = alphaAt(i);
     return alphas;
   };
-
   // The fill reaches the middle of the lines, so thinner lines never leave a gap.
   const fill = mask((i) => {
     if (dark[i]) return light[outside.closest[i]] ? 255 : 0;
@@ -454,11 +412,6 @@ export const tracePixels = ({ data, w, h, zoom, crop, type }) => {
     // The soft edge of a fill with no line around it.
     return !lightArea[i] && [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1].some((j) => light[j]) ? alpha(i) : 0;
   });
-  const solid = exact.some((on) => on) || hasLoose ? mask((i) => {
-    const near = toDark.closest[i];
-    if (toDark.distance[i] >= 3 || !(isLoose(area[near]) || (exact[near] && light[outside.closest[near]]))) return 0;
-    return alpha(i) * Math.max(0, Math.min(1, 0.5 + (DARK - shade(i)) / 120));
-  }) : null;
 
   // How much room there is between lines, measured down the middle of the fill.
   const gaps = [];
@@ -469,6 +422,6 @@ export const tracePixels = ({ data, w, h, zoom, crop, type }) => {
   const gap = gaps.length ? (percentile(gaps, 0.2) * 2) / zoom : Infinity;
 
   return {
-    width: crop.w, height: crop.h, w, h, zoom, fill, solid, paths, shapes, gap, lineRadius: lineRadius / zoom, lineLimit: lineLimit / zoom,
+    width: crop.w, height: crop.h, w, h, zoom, fill, shapes, gap, lineRadius: lineRadius / zoom, lineLimit: lineLimit / zoom,
   };
 };
