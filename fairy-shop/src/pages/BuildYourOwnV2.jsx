@@ -1305,6 +1305,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         : (isBiggerPart ? screenSize * 0.1 : screenSize * 0.18);
     }
 
+    // The cape starts scaled up, wide enough to show on both sides of a body.
+    // Scaling it instead of adding to initialSize keeps its outline thin.
+    const startScale = 1.3 * (part.id === 'acc-cape' ? (isDesktop ? 3 : 3.6) : 1);
+
     const newObject = {
       id: `${part.id}-${Date.now()}`,
       type: part.id,
@@ -1314,8 +1318,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       rotation: 0,
       width: initialSize,
       height: initialSize,
-      scaleX: 1.3,
-      scaleY: 1.3,
+      scaleX: startScale,
+      scaleY: startScale,
       artScale: { x: 1.3, y: 1.3 }, // The size that shows the original art.
       flipped: false,
       color: currentColor,

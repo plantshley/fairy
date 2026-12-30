@@ -11,7 +11,7 @@ export const FaceTabContent = ({ parts, onAddObject, theme }) => {
     <div className="pb-4">
       <PanelHeading centered theme={theme} className="text-lg sm:text-xl md:text-2xl mb-3">Facial Features</PanelHeading>
 
-      {FACE_SECTIONS.map(({ key, title }) => (
+      {FACE_SECTIONS.map(({ key, title }, i) => (
         <CollapsibleSection
           key={key}
           title={title}
@@ -21,7 +21,7 @@ export const FaceTabContent = ({ parts, onAddObject, theme }) => {
           onAddObject={onAddObject}
           isDarkTheme={isDarkTheme}
           theme={theme}
-          n={0}
+          n={i + 1}
         />
       ))}
     </div>
