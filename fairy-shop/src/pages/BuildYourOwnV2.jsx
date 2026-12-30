@@ -28,6 +28,7 @@ import { MobileTabNavigation } from '../components/mobile/MobileTabNavigation';
 import { MobileQuickActions } from '../components/mobile/MobileQuickActions';
 import { BodyTypeTabContent } from '../components/mobile/BodyTypeTabContent';
 import { FaceTabContent } from '../components/mobile/FaceTabContent';
+import { FACE_COLLAPSED, FACE_SECTIONS } from '../utils/faceSections';
 import { BodyPartsTabContent } from '../components/mobile/BodyPartsTabContent';
 import { ColorsTabContent } from '../components/mobile/ColorsTabContent';
 import { EditTabContent } from '../components/mobile/EditTabContent';
@@ -61,55 +62,6 @@ const bodyTypes = [
 // Parts to add (preview uses v1, canvas uses white2)
 const parts = {
   eyes: [
-    {
-      id: 'acc-faceplate',
-      name: 'Faceplate',
-      previewPath: getAssetPath('/build-svgs/acc-faceplate.svg'),
-      canvasPath: getAssetPath('/build-svgs/acc-faceplate.svg')
-    },
-    {
-      id: 'acc-faceplate2',
-      name: 'Faceplate 2',
-      previewPath: getAssetPath('/build-svgs/acc-faceplate2.svg'),
-      canvasPath: getAssetPath('/build-svgs/acc-faceplate2.svg')
-    },
-    {
-      id: 'acc-faceplate3',
-      name: 'Faceplate 3',
-      previewPath: getAssetPath('/build-svgs/acc-faceplate3.svg'),
-      canvasPath: getAssetPath('/build-svgs/acc-faceplate3.svg')
-    },
-    { id: 'facial-mouth', name: 'Mouth 1', previewPath: getAssetPath('/build-svgs/facial-mouth.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth.svg') },
-    { id: 'facial-mouth2', name: 'Mouth 2', previewPath: getAssetPath('/build-svgs/facial-mouth2.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth2.svg') },
-    { id: 'facial-mouth3', name: 'Mouth 3', previewPath: getAssetPath('/build-svgs/facial-mouth3.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth3.svg') },
-    { id: 'facial_0', name: 'Face 1', previewPath: getAssetPath('/build-svgs/facial_0.svg'), canvasPath: getAssetPath('/build-svgs/facial_0.svg') },
-    { id: 'facial_1', name: 'Face 2', previewPath: getAssetPath('/build-svgs/facial_1.svg'), canvasPath: getAssetPath('/build-svgs/facial_1.svg') },
-    { id: 'facial_2', name: 'Face 3', previewPath: getAssetPath('/build-svgs/facial_2.svg'), canvasPath: getAssetPath('/build-svgs/facial_2.svg') },
-    { id: 'facial_3', name: 'Face 4', previewPath: getAssetPath('/build-svgs/facial_3.svg'), canvasPath: getAssetPath('/build-svgs/facial_3.svg') },
-    { id: 'facial_4', name: 'Face 5', previewPath: getAssetPath('/build-svgs/facial_4.svg'), canvasPath: getAssetPath('/build-svgs/facial_4.svg') },
-    { id: 'facial_5', name: 'Face 6', previewPath: getAssetPath('/build-svgs/facial_5.svg'), canvasPath: getAssetPath('/build-svgs/facial_5.svg') },
-    { id: 'facial_6', name: 'Face 7', previewPath: getAssetPath('/build-svgs/facial_6.svg'), canvasPath: getAssetPath('/build-svgs/facial_6.svg') },
-    { id: 'facial_7', name: 'Face 8', previewPath: getAssetPath('/build-svgs/facial_7.svg'), canvasPath: getAssetPath('/build-svgs/facial_7.svg') },
-    { id: 'facial_8', name: 'Face 9', previewPath: getAssetPath('/build-svgs/facial_8.svg'), canvasPath: getAssetPath('/build-svgs/facial_8.svg') },
-    { id: 'facial_9', name: 'Face 10', previewPath: getAssetPath('/build-svgs/facial_9.svg'), canvasPath: getAssetPath('/build-svgs/facial_9.svg') },
-    { id: 'facial_10', name: 'Face 11', previewPath: getAssetPath('/build-svgs/facial_10.svg'), canvasPath: getAssetPath('/build-svgs/facial_10.svg') },
-    { id: 'facial_11', name: 'Face 12', previewPath: getAssetPath('/build-svgs/facial_11.svg'), canvasPath: getAssetPath('/build-svgs/facial_11.svg') },
-    { id: 'facial_12', name: 'Face 13', previewPath: getAssetPath('/build-svgs/facial_12.svg'), canvasPath: getAssetPath('/build-svgs/facial_12.svg') },
-    { id: 'facial_13', name: 'Face 14', previewPath: getAssetPath('/build-svgs/facial_13.svg'), canvasPath: getAssetPath('/build-svgs/facial_13.svg') },
-    { id: 'facial_14', name: 'Face 15', previewPath: getAssetPath('/build-svgs/facial_14.svg'), canvasPath: getAssetPath('/build-svgs/facial_14.svg') },
-    { id: 'facial_15', name: 'Face 16', previewPath: getAssetPath('/build-svgs/facial_15.svg'), canvasPath: getAssetPath('/build-svgs/facial_15.svg') },
-    { id: 'facial_16', name: 'Face 17', previewPath: getAssetPath('/build-svgs/facial_16.svg'), canvasPath: getAssetPath('/build-svgs/facial_16.svg') },
-    { id: 'facial_17', name: 'Face 18', previewPath: getAssetPath('/build-svgs/facial_17.svg'), canvasPath: getAssetPath('/build-svgs/facial_17.svg') },
-    { id: 'facial_18', name: 'Face 19', previewPath: getAssetPath('/build-svgs/facial_18.svg'), canvasPath: getAssetPath('/build-svgs/facial_18.svg') },
-    { id: 'facial_20', name: 'Face 20', previewPath: getAssetPath('/build-svgs/facial_20.svg'), canvasPath: getAssetPath('/build-svgs/facial_20.svg') },
-    { id: 'facial_21', name: 'Face 21', previewPath: getAssetPath('/build-svgs/facial_21.svg'), canvasPath: getAssetPath('/build-svgs/facial_21.svg') },
-    { id: 'facial_25', name: 'Face 22', previewPath: getAssetPath('/build-svgs/facial_25.svg'), canvasPath: getAssetPath('/build-svgs/facial_25.svg') },
-    { id: 'facial_26', name: 'Face 23', previewPath: getAssetPath('/build-svgs/facial_26.svg'), canvasPath: getAssetPath('/build-svgs/facial_26.svg') },
-    { id: 'facial_27', name: 'Face 24', previewPath: getAssetPath('/build-svgs/facial_27.svg'), canvasPath: getAssetPath('/build-svgs/facial_27.svg') },
-    { id: 'facial_28', name: 'Face 25', previewPath: getAssetPath('/build-svgs/facial_28.svg'), canvasPath: getAssetPath('/build-svgs/facial_28.svg') },
-    { id: 'facial_29', name: 'Face 26', previewPath: getAssetPath('/build-svgs/facial_29.svg'), canvasPath: getAssetPath('/build-svgs/facial_29.svg') },
-    { id: 'facial_30', name: 'Face 27', previewPath: getAssetPath('/build-svgs/facial_30.svg'), canvasPath: getAssetPath('/build-svgs/facial_30.svg') },
-    { id: 'facial_31', name: 'Face 28', previewPath: getAssetPath('/build-svgs/facial_31.svg'), canvasPath: getAssetPath('/build-svgs/facial_31.svg') },
     { id: 'eyes_2', name: 'Eyes 1', previewPath: getAssetPath('/build-svgs/eyes_2.svg'), canvasPath: getAssetPath('/build-svgs/eyes_2.svg') },
     { id: 'eyes_3', name: 'Eyes 2', previewPath: getAssetPath('/build-svgs/eyes_3.svg'), canvasPath: getAssetPath('/build-svgs/eyes_3.svg') },
     { id: 'eyes_4', name: 'Eyes 3', previewPath: getAssetPath('/build-svgs/eyes_4.svg'), canvasPath: getAssetPath('/build-svgs/eyes_4.svg') },
@@ -148,6 +100,68 @@ const parts = {
     { id: 'facial_51', name: 'Face 48', previewPath: getAssetPath('/build-svgs/facial_51.svg'), canvasPath: getAssetPath('/build-svgs/facial_51.svg') },
     { id: 'eyes-sad-left', name: 'Sad Eye (L)', previewPath: getAssetPath('/build-svgs/eyes-sad-left.svg'), canvasPath: getAssetPath('/build-svgs/eyes-sad-left.svg') },
     { id: 'eyes-sad-right', name: 'Sad Eye (R)', previewPath: getAssetPath('/build-svgs/eyes-sad-right.svg'), canvasPath: getAssetPath('/build-svgs/eyes-sad-right.svg') },
+    { id: 'facial-x', name: 'X Eye', previewPath: getAssetPath('/build-svgs/facial-x.svg'), canvasPath: getAssetPath('/build-svgs/facial-x.svg') },
+  ],
+  noses: [
+    { id: 'facial_16', name: 'Face 17', previewPath: getAssetPath('/build-svgs/facial_16.svg'), canvasPath: getAssetPath('/build-svgs/facial_16.svg') },
+    { id: 'facial_17', name: 'Face 18', previewPath: getAssetPath('/build-svgs/facial_17.svg'), canvasPath: getAssetPath('/build-svgs/facial_17.svg') },
+    { id: 'facial_21', name: 'Face 21', previewPath: getAssetPath('/build-svgs/facial_21.svg'), canvasPath: getAssetPath('/build-svgs/facial_21.svg') },
+    { id: 'facial_25', name: 'Face 22', previewPath: getAssetPath('/build-svgs/facial_25.svg'), canvasPath: getAssetPath('/build-svgs/facial_25.svg') },
+    { id: 'facial_26', name: 'Face 23', previewPath: getAssetPath('/build-svgs/facial_26.svg'), canvasPath: getAssetPath('/build-svgs/facial_26.svg') },
+    { id: 'facial_27', name: 'Face 24', previewPath: getAssetPath('/build-svgs/facial_27.svg'), canvasPath: getAssetPath('/build-svgs/facial_27.svg') },
+    { id: 'facial_28', name: 'Face 25', previewPath: getAssetPath('/build-svgs/facial_28.svg'), canvasPath: getAssetPath('/build-svgs/facial_28.svg') },
+    { id: 'facial_29', name: 'Face 26', previewPath: getAssetPath('/build-svgs/facial_29.svg'), canvasPath: getAssetPath('/build-svgs/facial_29.svg') },
+    { id: 'facial_30', name: 'Face 27', previewPath: getAssetPath('/build-svgs/facial_30.svg'), canvasPath: getAssetPath('/build-svgs/facial_30.svg') },
+    { id: 'facial_31', name: 'Face 28', previewPath: getAssetPath('/build-svgs/facial_31.svg'), canvasPath: getAssetPath('/build-svgs/facial_31.svg') },
+  ],
+  mouths: [
+    { id: 'facial-mouth', name: 'Mouth 1', previewPath: getAssetPath('/build-svgs/facial-mouth.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth.svg') },
+    { id: 'facial-mouth2', name: 'Mouth 2', previewPath: getAssetPath('/build-svgs/facial-mouth2.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth2.svg') },
+    { id: 'facial-mouth3', name: 'Mouth 3', previewPath: getAssetPath('/build-svgs/facial-mouth3.svg'), canvasPath: getAssetPath('/build-svgs/facial-mouth3.svg') },
+    { id: 'facial_0', name: 'Face 1', previewPath: getAssetPath('/build-svgs/facial_0.svg'), canvasPath: getAssetPath('/build-svgs/facial_0.svg') },
+    { id: 'facial_1', name: 'Face 2', previewPath: getAssetPath('/build-svgs/facial_1.svg'), canvasPath: getAssetPath('/build-svgs/facial_1.svg') },
+    { id: 'facial_2', name: 'Face 3', previewPath: getAssetPath('/build-svgs/facial_2.svg'), canvasPath: getAssetPath('/build-svgs/facial_2.svg') },
+    { id: 'facial_3', name: 'Face 4', previewPath: getAssetPath('/build-svgs/facial_3.svg'), canvasPath: getAssetPath('/build-svgs/facial_3.svg') },
+    { id: 'facial_4', name: 'Face 5', previewPath: getAssetPath('/build-svgs/facial_4.svg'), canvasPath: getAssetPath('/build-svgs/facial_4.svg') },
+    { id: 'facial_5', name: 'Face 6', previewPath: getAssetPath('/build-svgs/facial_5.svg'), canvasPath: getAssetPath('/build-svgs/facial_5.svg') },
+    { id: 'facial_6', name: 'Face 7', previewPath: getAssetPath('/build-svgs/facial_6.svg'), canvasPath: getAssetPath('/build-svgs/facial_6.svg') },
+    { id: 'facial_7', name: 'Face 8', previewPath: getAssetPath('/build-svgs/facial_7.svg'), canvasPath: getAssetPath('/build-svgs/facial_7.svg') },
+    { id: 'facial_8', name: 'Face 9', previewPath: getAssetPath('/build-svgs/facial_8.svg'), canvasPath: getAssetPath('/build-svgs/facial_8.svg') },
+    { id: 'facial_9', name: 'Face 10', previewPath: getAssetPath('/build-svgs/facial_9.svg'), canvasPath: getAssetPath('/build-svgs/facial_9.svg') },
+    { id: 'facial_10', name: 'Face 11', previewPath: getAssetPath('/build-svgs/facial_10.svg'), canvasPath: getAssetPath('/build-svgs/facial_10.svg') },
+    { id: 'facial_11', name: 'Face 12', previewPath: getAssetPath('/build-svgs/facial_11.svg'), canvasPath: getAssetPath('/build-svgs/facial_11.svg') },
+    { id: 'facial_12', name: 'Face 13', previewPath: getAssetPath('/build-svgs/facial_12.svg'), canvasPath: getAssetPath('/build-svgs/facial_12.svg') },
+    { id: 'facial_13', name: 'Face 14', previewPath: getAssetPath('/build-svgs/facial_13.svg'), canvasPath: getAssetPath('/build-svgs/facial_13.svg') },
+    { id: 'facial_14', name: 'Face 15', previewPath: getAssetPath('/build-svgs/facial_14.svg'), canvasPath: getAssetPath('/build-svgs/facial_14.svg') },
+    { id: 'facial_15', name: 'Face 16', previewPath: getAssetPath('/build-svgs/facial_15.svg'), canvasPath: getAssetPath('/build-svgs/facial_15.svg') },
+    { id: 'facial_18', name: 'Face 19', previewPath: getAssetPath('/build-svgs/facial_18.svg'), canvasPath: getAssetPath('/build-svgs/facial_18.svg') },
+    { id: 'facial-teeth', name: 'Sharp Teeth', previewPath: getAssetPath('/build-svgs/facial-teeth.svg'), canvasPath: getAssetPath('/build-svgs/facial-teeth.svg') },
+  ],
+  faceOther: [
+    {
+      id: 'acc-faceplate',
+      name: 'Faceplate',
+      previewPath: getAssetPath('/build-svgs/acc-faceplate.svg'),
+      canvasPath: getAssetPath('/build-svgs/acc-faceplate.svg')
+    },
+    {
+      id: 'acc-faceplate2',
+      name: 'Faceplate 2',
+      previewPath: getAssetPath('/build-svgs/acc-faceplate2.svg'),
+      canvasPath: getAssetPath('/build-svgs/acc-faceplate2.svg')
+    },
+    {
+      id: 'acc-faceplate3',
+      name: 'Faceplate 3',
+      previewPath: getAssetPath('/build-svgs/acc-faceplate3.svg'),
+      canvasPath: getAssetPath('/build-svgs/acc-faceplate3.svg')
+    },
+    { id: 'acc-faceplate-scallop', name: 'Scalloped Faceplate', previewPath: getAssetPath('/build-svgs/acc-faceplate-scallop.svg'), canvasPath: getAssetPath('/build-svgs/acc-faceplate-scallop.svg') },
+    { id: 'acc-faceplate-skull', name: 'Skull Faceplate', previewPath: getAssetPath('/build-svgs/acc-faceplate-skull.svg'), canvasPath: getAssetPath('/build-svgs/acc-faceplate-skull.svg') },
+    { id: 'facial-whiskers', name: 'Whiskers', previewPath: getAssetPath('/build-svgs/facial-whiskers.svg'), canvasPath: getAssetPath('/build-svgs/facial-whiskers.svg') },
+    { id: 'facial-blush', name: 'Blush Lines', previewPath: getAssetPath('/build-svgs/facial-blush.svg'), canvasPath: getAssetPath('/build-svgs/facial-blush.svg') },
+    { id: 'facial-stitches', name: 'Stitches', previewPath: getAssetPath('/build-svgs/facial-stitches.svg'), canvasPath: getAssetPath('/build-svgs/facial-stitches.svg') },
+    { id: 'facial_20', name: 'Face 20', previewPath: getAssetPath('/build-svgs/facial_20.svg'), canvasPath: getAssetPath('/build-svgs/facial_20.svg') },
   ],
   limbs: [
     {
@@ -186,6 +200,9 @@ const parts = {
       previewPath: getAssetPath('/build-svgs/limbs-short-toes.svg'),
       canvasPath: getAssetPath('/build-svgs/limbs-short-toes.svg')
     },
+    { id: 'limbs-hoof', name: 'Hoof', previewPath: getAssetPath('/build-svgs/limbs-hoof.svg'), canvasPath: getAssetPath('/build-svgs/limbs-hoof.svg') },
+    { id: 'limbs-frill', name: 'Frilled', previewPath: getAssetPath('/build-svgs/limbs-frill.svg'), canvasPath: getAssetPath('/build-svgs/limbs-frill.svg') },
+    { id: 'limbs-striped', name: 'Striped', previewPath: getAssetPath('/build-svgs/limbs-striped.svg'), canvasPath: getAssetPath('/build-svgs/limbs-striped.svg') },
   ],
   accessories: [
     { id: 'acc-sparkle', name: 'Sparkle', previewPath: getAssetPath('/build-svgs/acc-sparkle.svg'), canvasPath: getAssetPath('/build-svgs/acc-sparkle.svg') },
@@ -221,6 +238,10 @@ const parts = {
     { id: 'acc_24', name: 'Acc 22', previewPath: getAssetPath('/build-svgs/acc_24.svg'), canvasPath: getAssetPath('/build-svgs/acc_24.svg') },
     { id: 'acc_25', name: 'Acc 23', previewPath: getAssetPath('/build-svgs/acc_25.svg'), canvasPath: getAssetPath('/build-svgs/acc_25.svg') },
     { id: 'acc_28', name: 'Acc 24', previewPath: getAssetPath('/build-svgs/acc_28.svg'), canvasPath: getAssetPath('/build-svgs/acc_28.svg') },
+    { id: 'acc-cherry', name: 'Cherry', previewPath: getAssetPath('/build-svgs/acc-cherry.svg'), canvasPath: getAssetPath('/build-svgs/acc-cherry.svg') },
+    { id: 'acc-cowboy', name: 'Cowboy Hat', previewPath: getAssetPath('/build-svgs/acc-cowboy.svg'), canvasPath: getAssetPath('/build-svgs/acc-cowboy.svg') },
+    { id: 'acc-cape', name: 'Cape', previewPath: getAssetPath('/build-svgs/acc-cape.svg'), canvasPath: getAssetPath('/build-svgs/acc-cape.svg') },
+    { id: 'acc-shell', name: 'Seashell', previewPath: getAssetPath('/build-svgs/acc-shell.svg'), canvasPath: getAssetPath('/build-svgs/acc-shell.svg') },
   ],
   earsWingsTails: [
     { id: 'ear6', name: 'Ear 6', previewPath: getAssetPath('/build-svgs/ear6.svg'), canvasPath: getAssetPath('/build-svgs/ear6.svg') },
@@ -229,10 +250,16 @@ const parts = {
     { id: 'ear3', name: 'Ear 3', previewPath: getAssetPath('/build-svgs/ear3.svg'), canvasPath: getAssetPath('/build-svgs/ear3.svg') },
     { id: 'ear4', name: 'Ear 4', previewPath: getAssetPath('/build-svgs/ear4.svg'), canvasPath: getAssetPath('/build-svgs/ear4.svg') },
     { id: 'ear5', name: 'Ear 5', previewPath: getAssetPath('/build-svgs/ear5.svg'), canvasPath: getAssetPath('/build-svgs/ear5.svg') },
+    { id: 'ear-puff', name: 'Pom-Pom Ear', previewPath: getAssetPath('/build-svgs/ear-puff.svg'), canvasPath: getAssetPath('/build-svgs/ear-puff.svg') },
+    { id: 'ear-fin', name: 'Fin', previewPath: getAssetPath('/build-svgs/ear-fin.svg'), canvasPath: getAssetPath('/build-svgs/ear-fin.svg') },
+    { id: 'ear-antenna', name: 'Antenna', previewPath: getAssetPath('/build-svgs/ear-antenna.svg'), canvasPath: getAssetPath('/build-svgs/ear-antenna.svg') },
+    { id: 'ear-heart-spring', name: 'Heart Spring', previewPath: getAssetPath('/build-svgs/ear-heart-spring.svg'), canvasPath: getAssetPath('/build-svgs/ear-heart-spring.svg') },
     { id: 'wings-angel', name: 'Angel Wings', previewPath: getAssetPath('/build-svgs/wings-angel.svg'), canvasPath: getAssetPath('/build-svgs/wings-angel.svg') },
     { id: 'wings-bat', name: 'Bat Wings', previewPath: getAssetPath('/build-svgs/wings-bat.svg'), canvasPath: getAssetPath('/build-svgs/wings-bat.svg') },
     { id: 'wings-butterfly', name: 'Butterfly Wings', previewPath: getAssetPath('/build-svgs/wings-butterfly.svg'), canvasPath: getAssetPath('/build-svgs/wings-butterfly.svg') },
     { id: 'wings-butterfly2', name: 'Butterfly Wings 2', previewPath: getAssetPath('/build-svgs/wings-butterfly2.svg'), canvasPath: getAssetPath('/build-svgs/wings-butterfly2.svg') },
+    { id: 'wings-bee', name: 'Bee Wings', previewPath: getAssetPath('/build-svgs/wings-bee.svg'), canvasPath: getAssetPath('/build-svgs/wings-bee.svg') },
+    { id: 'wings-ginkgo', name: 'Ginkgo Wings', previewPath: getAssetPath('/build-svgs/wings-ginkgo.svg'), canvasPath: getAssetPath('/build-svgs/wings-ginkgo.svg') },
     { id: 'acc-horn1', name: 'Horn 1', previewPath: getAssetPath('/build-svgs/acc-horn1.svg'), canvasPath: getAssetPath('/build-svgs/acc-horn1.svg') },
     { id: 'acc-horn2', name: 'Horn 2', previewPath: getAssetPath('/build-svgs/acc-horn2.svg'), canvasPath: getAssetPath('/build-svgs/acc-horn2.svg') },
     { id: 'acc-horn3', name: 'Horn 3', previewPath: getAssetPath('/build-svgs/acc-horn3.svg'), canvasPath: getAssetPath('/build-svgs/acc-horn3.svg') },
@@ -241,6 +268,8 @@ const parts = {
     { id: 'tail2', name: 'Tail 2', previewPath: getAssetPath('/build-svgs/tail2.svg'), canvasPath: getAssetPath('/build-svgs/tail2.svg') },
     { id: 'tail3', name: 'Tail 3', previewPath: getAssetPath('/build-svgs/tail3.svg'), canvasPath: getAssetPath('/build-svgs/tail3.svg') },
     { id: 'tail4', name: 'Tail 4', previewPath: getAssetPath('/build-svgs/tail4.svg'), canvasPath: getAssetPath('/build-svgs/tail4.svg') },
+    { id: 'tail-mermaid', name: 'Mermaid Tail', previewPath: getAssetPath('/build-svgs/tail-mermaid.svg'), canvasPath: getAssetPath('/build-svgs/tail-mermaid.svg') },
+    { id: 'tail-devil', name: 'Devil Tail', previewPath: getAssetPath('/build-svgs/tail-devil.svg'), canvasPath: getAssetPath('/build-svgs/tail-devil.svg') },
   ],
 };
 
@@ -912,6 +941,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [collapsedSections, setCollapsedSections] = useState({
     bodyType: false,
     facial: true,
+    ...FACE_COLLAPSED,
     limbs: true,
     accessories: true,
     earsWingsTails: true,
@@ -964,14 +994,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // Preload all part images on mount for faster loading
   useEffect(() => {
-    const allParts = [
-      ...parts.eyes,
-      ...parts.limbs,
-      ...parts.accessories,
-      ...parts.earsWingsTails,
-    ];
-
-    allParts.forEach((part) => {
+    Object.values(parts).flat().forEach((part) => {
       const img = new Image();
       img.src = part.previewPath;
     });
@@ -2627,23 +2650,35 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               <PanelHeading theme={currentTheme} n={1} className="text-xl flex-1">Facial</PanelHeading>
               <span className={collapsedSections.facial ? 'text-sm' : 'text-xl'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections.facial ? '▶' : '▼'}</span>
             </button>
-            {!collapsedSections.facial && (
-              <div className="grid grid-cols-5 sm:grid-cols-4 lg:grid-cols-4 gap-1 sm:gap-2">
-                {parts.eyes.map((part) => (
-                  <button
-                    key={part.id}
-                    className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
-                    style={{
-                      backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
-                    }}
-                    onClick={() => handleAddObject(part)}
-                    title={`add ${part.name.toLowerCase()}`}
-                  >
-                    <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
-                  </button>
-                ))}
+            {!collapsedSections.facial && FACE_SECTIONS.map(({ key, title }) => (
+              <div key={key} className="mb-3">
+                <button
+                  className="w-full flex items-center justify-between mb-2 pl-2 hover:opacity-70 transition-opacity"
+                  onClick={() => setCollapsedSections({ ...collapsedSections, [key]: !collapsedSections[key] })}
+                  aria-expanded={!collapsedSections[key]}
+                >
+                  <PanelHeading as="span" theme={currentTheme} n={1} className="face-section-title text-sm flex-1">{title}</PanelHeading>
+                  <span aria-hidden="true" className={collapsedSections[key] ? 'text-xs' : 'text-sm'} style={{ color: 'var(--text-secondary)' }}>{collapsedSections[key] ? '▶' : '▼'}</span>
+                </button>
+                {!collapsedSections[key] && (
+                  <div className="grid grid-cols-5 sm:grid-cols-4 lg:grid-cols-4 gap-1 sm:gap-2">
+                    {parts[key].map((part) => (
+                      <button
+                        key={part.id}
+                        className="p-0.5 sm:p-2 rounded-lg sm:rounded-2xl soft-hover shadow-sm sm:shadow-md aspect-square flex items-center justify-center"
+                        style={{
+                          backgroundColor: currentTheme?.id === 'midnightVelvetMeadow' ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)',
+                        }}
+                        onClick={() => handleAddObject(part)}
+                        title={`add ${part.name.toLowerCase()}`}
+                      >
+                        <img src={part.previewPath} alt={part.name} className="w-full h-full object-contain" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            ))}
           </div>
 
           {/* Parts - Limbs */}

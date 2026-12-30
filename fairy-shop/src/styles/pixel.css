@@ -470,6 +470,7 @@
   line-height: 1.2;
   text-transform: lowercase;
 }
+.theme-pixel:not(.accessible-fonts) .pixel-build button > .face-section-title { font-size: 1.25rem; }
 
 /* Square the rounded chrome and swap glassy panels for hard pixel borders.
    Scoped to .pixel-build so only the build page is affected. */
