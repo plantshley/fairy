@@ -66,13 +66,8 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
                 {tabs.map((tab) => (
                   <motion.button
                     key={tab.id}
-                    className="w-full px-3 py-2 rounded-xl font-bonbon text-sm lg:text-lg transition-all text-left flex items-center gap-2"
-                    style={{
-                      background: activeTab === tab.id
-                        ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))'
-                        : 'transparent',
-                      color: activeTab === tab.id ? 'white' : 'var(--text-primary)',
-                    }}
+                    aria-current={activeTab === tab.id ? 'page' : undefined}
+                    className="nav-tab w-full px-3 py-2 rounded-xl font-bonbon text-sm lg:text-lg text-left flex items-center gap-2"
                     onClick={() => {
                       onTabChange(tab.id);
                       setIsOpen(false);
@@ -93,8 +88,7 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
                     style={{ backgroundColor: isDarkTheme ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)' }}
                   />
                   <motion.button
-                    className="w-full px-3 py-2 rounded-xl font-bonbon text-sm transition-all text-left flex items-center gap-2"
-                    style={{ color: 'var(--text-primary)' }}
+                    className="nav-tab w-full px-3 py-2 rounded-xl font-bonbon text-sm text-left flex items-center gap-2"
                     aria-pressed={!muted}
                     aria-label={muted ? 'Unmute background music' : 'Mute background music'}
                     onClick={toggleMusic}
@@ -108,8 +102,7 @@ export const MobileNavigationMenu = ({ activeTab, onTabChange, currentTheme, onO
 
                   {onOpenAccessibility && (
                     <motion.button
-                      className="lg:hidden w-full px-3 py-2 rounded-xl font-bonbon text-sm transition-all text-left flex items-center gap-2"
-                      style={{ color: 'var(--text-primary)' }}
+                      className="nav-tab lg:hidden w-full px-3 py-2 rounded-xl font-bonbon text-sm text-left flex items-center gap-2"
                       onClick={() => {
                         setIsOpen(false);
                         onOpenAccessibility();

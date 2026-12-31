@@ -341,16 +341,10 @@ export function NavBar({ accent = 'var(--d-plum)', active = 'home', onTabChange,
           title="accessibility settings"
           aria-label="Open accessibility settings"
           onClick={onOpenAccessibility}
-          className="font-pixel shrink-0 grid place-items-center w-6 h-6 sm:w-7 sm:h-7 text-[11px] sm:text-xs ml-0.5"
-          style={{
-            background: '#fff',
-            color: accent,
-            border: 'none',
-            cursor: 'pointer',
-            boxShadow: `inset 0 0 0 2px ${accent}`,
-          }}
+          className="pxbtn pxbtn--nav-icon shrink-0 grid place-items-center ml-0.5"
+          style={{ '--btn-bg': '#fff', '--btn-fg': accent, '--btn-border': accent }}
         >
-          ♿
+          <span className="text-[11px] sm:text-xs leading-none">♿</span>
         </button>
       </div>
     </div>
