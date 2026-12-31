@@ -65,11 +65,11 @@ export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = 
         <p className="text-xl mb-1" style={{ color: 'var(--accent-primary)' }} aria-hidden="true">
           {theme?.emojis?.filter((emoji) => emoji !== '✨').slice(0, 3).join(' ')}
         </p>
-        <h2 id="themed-dialog-title" className="font-kalnia text-2xl" style={{ color: 'var(--text-primary)' }}>
+        <h2 id="themed-dialog-title" className={`${pixel ? 'font-kalnia' : 'font-bonbon'} text-2xl`} style={{ color: 'var(--text-primary)' }}>
           <SingleDeco theme={theme} />{title}<SingleDeco theme={theme} />
         </h2>
         {message && (
-          <p id="themed-dialog-message" className="font-bonbon text-base mt-2" style={{ color: 'var(--text-primary)' }}>{message}</p>
+          <p id="themed-dialog-message" className={`${pixel ? 'font-bonbon text-base' : 'font-mono text-sm'} mt-2`} style={{ color: 'var(--text-primary)' }}>{message}</p>
         )}
         <div className="flex gap-2 mt-4">
           {cancel && (

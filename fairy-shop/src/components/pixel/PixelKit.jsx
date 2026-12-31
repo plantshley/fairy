@@ -4,6 +4,7 @@
 // Purely-decorative animated GIFs carry the `pixel-deco` class so the
 // high-contrast / reduce-motion a11y toggles can drop them (see pixel.css).
 import { px } from './asset';
+import { PEGASUS_GRID } from './pegasusGrid';
 import './pixelCanvas';
 import { useBackgroundMusic } from '../../hooks/useBackgroundMusic';
 
@@ -186,22 +187,6 @@ export function ThemeChip({ active, label, swatch, onClick, accent, glow, shimme
 // ---------------------------------------------------------------
 //  Pegasus sprite (CSS pixel-cell mascot — no GIF, kept as content)
 // ---------------------------------------------------------------
-const PEGASUS_GRID = [
-  '..............G...',
-  '.............GG...',
-  '............GG.M..',
-  '...........BB.MM..',
-  '..........BBBBM.M.',
-  '..MM.....BBBBBME..',
-  '.MMMMM..BBBBBBBC.B',
-  '.MMMMMMWWBBBBBBB..',
-  '..MMMWWWWWBBBBBB..',
-  '....WWwwwBBBBBBB..',
-  '.....BBBBBBBBBBB..',
-  '.....B..BB..B..B..',
-  '.....H..HH..H..H..',
-  '.....H..HH..H..H..',
-];
 export function PegasusSprite({
   scale = 5,
   body = 'var(--b-cream)',
@@ -300,7 +285,7 @@ export function NavBar({ accent = 'var(--d-plum)', active = 'home', onTabChange,
       {showPegasus ? (
         <button
           type="button"
-          onClick={() => onTabChange?.('home')}
+          onClick={() => onTabChange?.('home', 'stardust')}
           title="back to home"
           aria-label="Go to home page"
           className="flex shrink-0 scale-[0.7] sm:scale-100 origin-left -mr-3 sm:mr-0"

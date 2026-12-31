@@ -1,6 +1,7 @@
 // Vendored pixel-canvas web component by Ryan Mulligan (hexagoncircle/pixel-canvas, MIT).
-// https://github.com/hexagoncircle/pixel-canvas — verbatim, with a guarded
-// register() so importing this module more than once doesn't redefine the element.
+// https://github.com/hexagoncircle/pixel-canvas — verbatim, except for a guarded
+// register() so importing this module more than once doesn't redefine the element,
+// and less setup work, because the shop has one of these on every card.
 class Pixel {
   constructor(canvas, context, x, y, color, speed, delay) {
     this.width = canvas.width;
@@ -155,7 +156,11 @@ class PixelCanvas extends HTMLElement {
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     this.init();
-    this.resizeObserver = new ResizeObserver(() => this.init());
+    this.resizeObserver = new ResizeObserver(() => {
+      // It also runs once at the start, when init() has just been called.
+      const { width, height } = this.getBoundingClientRect();
+      if (Math.floor(width) !== this.canvas.width || Math.floor(height) !== this.canvas.height) this.init();
+    });
     this.resizeObserver.observe(this);
 
     this._parent.addEventListener("mouseenter", this);
@@ -168,6 +173,7 @@ class PixelCanvas extends HTMLElement {
   }
 
   disconnectedCallback() {
+    cancelAnimationFrame(this.animation);
     this.resizeObserver.disconnect();
     this._parent.removeEventListener("mouseenter", this);
     this._parent.removeEventListener("mouseleave", this);
@@ -229,12 +235,16 @@ class PixelCanvas extends HTMLElement {
   }
 
   createPixels() {
-    for (let x = 0; x < this.canvas.width; x += this.gap) {
-      for (let y = 0; y < this.canvas.height; y += this.gap) {
-        const color = this.colors[Math.floor(Math.random() * this.colors.length)];
+    // Each of these reads an attribute, so not once per pixel.
+    const { colors, gap, speed } = this;
+    const { width, height } = this.canvas;
+
+    for (let x = 0; x < width; x += gap) {
+      for (let y = 0; y < height; y += gap) {
+        const color = colors[Math.floor(Math.random() * colors.length)];
         const delay = this.reducedMotion ? 0 : this.getDistanceToCanvasCenter(x, y);
 
-        this.pixels.push(new Pixel(this.canvas, this.ctx, x, y, color, this.speed, delay));
+        this.pixels.push(new Pixel(this.canvas, this.ctx, x, y, color, speed, delay));
       }
     }
   }

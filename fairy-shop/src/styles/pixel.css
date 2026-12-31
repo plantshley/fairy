@@ -278,6 +278,17 @@
   .theme-pixel .pxbtn--nav-icon { --side: calc(1lh + 0.75rem); font-size: 11px; }
 }
 
+/* The canvas that hides a page while it changes (pageCover.js). Only the cursor is
+   above it. */
+.page-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
 /* Pop-ups that ask or tell something. */
 .theme-pixel .themed-dialog {
   border-radius: 0;

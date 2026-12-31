@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { Navigation } from './components/Navigation';
@@ -14,6 +14,7 @@ import { PixelHome } from './pages/pixel/PixelHome';
 import { themes, applyTheme } from './themes';
 import { trackPageView, trackTiming } from './utils/analytics';
 import { useAccessibilitySettings } from './hooks/useAccessibilitySettings';
+import { usePageCover } from './hooks/usePageCover';
 import { EASE_SOFT } from './utils/pageTransition';
 
 // Landing pages load eagerly; the rest are split into their own chunks so a
@@ -23,17 +24,50 @@ const Shop = lazy(() => import('./pages/Shop').then((m) => ({ default: m.Shop })
 const Links = lazy(() => import('./pages/Links').then((m) => ({ default: m.Links })));
 const Customs = lazy(() => import('./pages/Customs').then((m) => ({ default: m.Customs })));
 const Gallery = lazy(() => import('./pages/Gallery').then((m) => ({ default: m.Gallery })));
-const BuildYourOwnV2 = lazy(() => import('./pages/BuildYourOwnV2').then((m) => ({ default: m.BuildYourOwnV2 })));
-const PixelShop = lazy(() => import('./pages/pixel/PixelShop').then((m) => ({ default: m.PixelShop })));
-const PixelLinks = lazy(() => import('./pages/pixel/PixelLinks').then((m) => ({ default: m.PixelLinks })));
-const PixelCustoms = lazy(() => import('./pages/pixel/PixelCustoms').then((m) => ({ default: m.PixelCustoms })));
-const PixelGallery = lazy(() => import('./pages/pixel/PixelGallery').then((m) => ({ default: m.PixelGallery })));
+
+// These can load ahead of time, behind the pixel theme's transitions. One that has
+// already loaded renders right away: React holds a page back for a moment if it has
+// to wait for a promise, so lazy() gets a `then` that answers on the spot.
+const preloadable = (load, name) => {
+  let module;
+  const preload = async () => { module ??= await load(); };
+  const Page = lazy(() => {
+    if (module) return { then: (done) => done({ default: module[name] }) };
+    return load().then((m) => ({ default: m[name] }));
+  });
+  return [Page, preload];
+};
+const [BuildYourOwnV2, loadBuild] = preloadable(() => import('./pages/BuildYourOwnV2'), 'BuildYourOwnV2');
+const [PixelShop, loadShop] = preloadable(() => import('./pages/pixel/PixelShop'), 'PixelShop');
+const [PixelLinks, loadLinks] = preloadable(() => import('./pages/pixel/PixelLinks'), 'PixelLinks');
+const [PixelCustoms, loadCustoms] = preloadable(() => import('./pages/pixel/PixelCustoms'), 'PixelCustoms');
+const [PixelGallery, loadGallery] = preloadable(() => import('./pages/pixel/PixelGallery'), 'PixelGallery');
+const pixelPreloads = { '/build': loadBuild, '/shop': loadShop, '/links': loadLinks, '/customs': loadCustoms, '/gallery': loadGallery };
+const loadPixelPage = async (path) => { await pixelPreloads[path]?.(); };
+
+// Reports that the page beside it is on the screen, not just loading.
+const PageReady = ({ onReady }) => {
+  useEffect(() => { onReady(); }, [onReady]);
+  return null;
+};
 
 function App() {
-  const location = useLocation();
   const navigate = useNavigate();
+  const [currentTheme, setCurrentTheme] = useState(() => {
+    const savedId = localStorage.getItem('fairy-theme');
+    return (savedId && themes[savedId]) || themes.twinkleFairyDream;
+  });
+  const a11y = useAccessibilitySettings();
+  // Alternate-skin themes render their own in-page nav + background, so the
+  // standard left rail and AnimatedBackground are suppressed. CursorSparkles is
+  // kept on pixel pages. See src/themes.js (layout flag) and src/styles/pixel.css.
+  const pixel = currentTheme.layout === 'pixel';
+  const { shown: location, changes, onPageReady, playNext } = usePageCover({
+    enabled: pixel && !a11y.reduceMotion,
+    loadPage: loadPixelPage,
+  });
 
-  // Derive activeTab from current URL path
+  // Derive activeTab from the page on the screen
   const pathToTab = {
     '/': 'home',
     '/shop': 'shop',
@@ -46,8 +80,10 @@ function App() {
   // The customs form has no tab of its own; it opens from Links.
   const navTab = activeTab === 'customs' ? 'links' : activeTab;
 
-  // Navigation function that updates the URL
-  const setActiveTab = (tab) => {
+  // Navigation function that updates the URL. The pixel theme can ask for a
+  // particular transition.
+  const setActiveTab = (tab, effect) => {
+    if (effect) playNext(effect);
     const tabToPath = {
       'home': '/',
       'shop': '/shop',
@@ -59,11 +95,6 @@ function App() {
     navigate(tabToPath[tab] || '/');
   };
 
-  const [currentTheme, setCurrentTheme] = useState(() => {
-    const savedId = localStorage.getItem('fairy-theme');
-    return (savedId && themes[savedId]) || themes.twinkleFairyDream;
-  });
-  const a11y = useAccessibilitySettings();
   const [a11yMenuOpen, setA11yMenuOpen] = useState(false);
   const sessionStartRef = useRef(null);
   const pageStartRef = useRef(null);
@@ -111,11 +142,6 @@ function App() {
     previousTabRef.current = activeTab;
   }, [activeTab]);
 
-
-  // Alternate-skin themes render their own in-page nav + background, so the
-  // standard left rail and AnimatedBackground are suppressed. CursorSparkles is
-  // kept on pixel pages. See src/themes.js (layout flag) and src/styles/pixel.css.
-  const pixel = currentTheme.layout === 'pixel';
   const openAccessibility = () => setA11yMenuOpen(true);
   const pixelPageProps = {
     currentTheme,
@@ -144,8 +170,10 @@ function App() {
       <main className={`min-h-dvh ${pixel ? 'w-full' : `${activeTab === 'build' ? '' : 'lg:ml-20'} flex items-center justify-center`}`}>
         {/* The key sits on Suspense (AnimatePresence's direct child) so the exit
             animation still runs; Suspense is inside so a loading page doesn't
-            blank the page that is animating out. */}
-        <AnimatePresence mode="wait">
+            blank the page that is animating out. A page that changes behind a
+            pixel transition starts over with a new key instead, so it swaps with
+            no fade of its own. */}
+        <AnimatePresence key={changes} mode="wait" initial={changes === 0}>
           <Suspense key={location.pathname} fallback={null}>
           <Routes location={location}>
             <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={setCurrentTheme} /> : <Home currentTheme={currentTheme} />} />
@@ -155,6 +183,7 @@ function App() {
             <Route path="/gallery" element={pixel ? <PixelGallery {...pixelPageProps} /> : <Gallery currentTheme={currentTheme} />} />
             <Route path="/build" element={<BuildYourOwnV2 currentTheme={currentTheme} activeTab={activeTab} onTabChange={setActiveTab} onOpenAccessibility={openAccessibility} />} />
           </Routes>
+          <PageReady onReady={onPageReady} />
           </Suspense>
         </AnimatePresence>
       </main>

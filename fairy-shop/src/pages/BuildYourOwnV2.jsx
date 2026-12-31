@@ -1443,7 +1443,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const id = selectedId;
     if (await ask({
       title: selectedDrawing ? 'delete this drawing?' : 'delete this object?',
-      message: 'you can undo this later.',
+      message: '(you can undo this later :3)',
       confirm: 'delete',
       cancel: 'keep it',
       danger: true,
@@ -2351,7 +2351,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const handleClear = async () => {
     if (!await ask({
       title: 'clear everything?',
-      message: 'this deletes your current design and any saved progress. you can’t undo it.',
+      // The pixel theme's font draws ° as a heart, so the face uses a plain font there.
+      message: (
+        <>
+          this deletes your current design and you can’t undo it{' '}
+          <span className={`whitespace-nowrap ${pixel ? 'font-sans text-base' : ''}`}>( ˶°ㅁ°) !!</span>
+        </>
+      ),
       confirm: 'clear all',
       cancel: 'keep it',
       danger: true,
@@ -2602,6 +2608,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (contestDesign) URL.revokeObjectURL(contestDesign.url);
     setContestDesign(null);
   };
+
+  // The draw tools span the draw button above them, which is wider in the pixel theme
+  // because its font is.
+  let drawToolWidth = stageSize.width < 600 ? 34 : 39;
+  if (pixel) drawToolWidth += 8;
+  const drawToolsWidth = drawToolWidth * 3 + 8;
 
   // One for each color in the selected drawing.
   const drawingRowPickers = drawingRows.length > 0 && (
@@ -3415,7 +3427,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   <Group>
                     <CanvasButton
                       id="freedraw-toggle"
-                      width={stageSize.width < 600 ? (pixel ? 132 : 110) : (pixel ? 148 : 125)}
+                      width={drawToolsWidth}
                       height={stageSize.width < 600 ? 28 : 35}
                       fill={freeDrawMode
                         ? currentTheme?.colors?.accentPrimary || '#ff9dda'
@@ -3448,7 +3460,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                         <Group>
                           <CanvasButton
                             id="freedraw-pen"
-                            width={stageSize.width < 600 ? 34 : 39}
+                            width={drawToolWidth}
                             height={stageSize.width < 600 ? 26 : 30}
                             fill={!eraserMode && !fillMode
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
@@ -3465,10 +3477,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                         </Group>
 
                         {/* Fill button */}
-                        <Group x={stageSize.width < 600 ? 38 : 43}>
+                        <Group x={drawToolWidth + 4}>
                           <CanvasButton
                             id="freedraw-fill"
-                            width={stageSize.width < 600 ? 34 : 39}
+                            width={drawToolWidth}
                             height={stageSize.width < 600 ? 26 : 30}
                             fill={fillMode
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
@@ -3485,10 +3497,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                         </Group>
 
                         {/* Eraser button */}
-                        <Group x={stageSize.width < 600 ? 76 : 86}>
+                        <Group x={(drawToolWidth + 4) * 2}>
                           <CanvasButton
                             id="freedraw-eraser"
-                            width={stageSize.width < 600 ? 34 : 39}
+                            width={drawToolWidth}
                             height={stageSize.width < 600 ? 26 : 30}
                             fill={eraserMode
                               ? currentTheme?.colors?.accentPrimary || '#ff9dda'
@@ -3509,7 +3521,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                       <Group y={stageSize.width < 600 ? 30 : 34}>
                         <CanvasButton
                           id="freedraw-inside"
-                          width={stageSize.width < 600 ? 110 : 125}
+                          width={drawToolsWidth}
                           height={stageSize.width < 600 ? 24 : 26}
                           fill={stayInside
                             ? currentTheme?.colors?.accentPrimary || '#ff9dda'
@@ -3539,7 +3551,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
                         {/* Brush size preview circle - positioned with more spacing */}
                         <Circle
-                          x={stageSize.width < 600 ? 102 : 112}
+                          x={drawToolsWidth - (stageSize.width < 600 ? 8 : 13)}
                           y={stageSize.width < 600 ? 5 : 6}
                           radius={Math.max(brushSize / 2, 2)}
                           stroke={currentTheme?.colors?.textSecondary || '#9d6b9e'}
@@ -3550,7 +3562,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
                         <BrushSlider
                           y={stageSize.width < 600 ? 18 : 20}
-                          width={stageSize.width < 600 ? 110 : 125}
+                          width={drawToolsWidth}
                           size={brushSize}
                           color={currentTheme?.colors?.accentPrimary || '#ff9dda'}
                           canDrag={!panMode && !spacePressed}
