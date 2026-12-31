@@ -12,7 +12,7 @@ import { trackEvent } from '../utils/analytics';
 import { smoothDrawingStroke } from '../utils/drawingSmoothing';
 import {
   DESIGN_VERSION, convertDesign, dropMissedErasers, duplicateDrawing, eraserCopies, flipDrawing,
-  groupDrawings, inkBounds, plainColor, recolorDrawing, removeDrawing, transformDrawing,
+  groupDrawings, inkBounds, isDrawingLocked, lockDrawing, plainColor, recolorDrawing, removeDrawing, transformDrawing,
 } from '../utils/drawings';
 import { BODY, moveInStack, restack, stackOrder, topZIndex } from '../utils/stacking';
 import { itemsAt, itemsOverlap, strokeLines, targetCovers, visibleColors } from '../utils/canvasItems';
@@ -34,6 +34,7 @@ import { ColorsTabContent } from '../components/mobile/ColorsTabContent';
 import { EditTabContent } from '../components/mobile/EditTabContent';
 import { ExportOptions } from '../components/ExportOptions';
 import { GlowText } from '../components/GlowText';
+import { useThemedDialog } from '../hooks/useThemedDialog';
 import { PanelHeading } from '../components/PanelHeading';
 import { ContestEntryModal } from '../components/ContestEntryModal';
 import { CONTEST_ENABLED } from '../contestConfig';
@@ -188,6 +189,8 @@ const parts = {
       previewPath: getAssetPath('/build-svgs/limbs-short.svg'),
       canvasPath: getAssetPath('/build-svgs/limbs-short.svg')
     },
+    // This used to be an accessory. Saved designs hold its path, so the file keeps its name.
+    { id: 'limbs-short2', name: 'Short 2', previewPath: getAssetPath('/build-svgs/acc_25.svg'), canvasPath: getAssetPath('/build-svgs/acc_25.svg') },
     {
       id: 'limbs-long-toes',
       name: 'Long Toes',
@@ -236,8 +239,7 @@ const parts = {
     { id: 'acc_22', name: 'Acc 20', previewPath: getAssetPath('/build-svgs/acc_22.svg'), canvasPath: getAssetPath('/build-svgs/acc_22.svg') },
     { id: 'acc_23', name: 'Acc 21', previewPath: getAssetPath('/build-svgs/acc_23.svg'), canvasPath: getAssetPath('/build-svgs/acc_23.svg') },
     { id: 'acc_24', name: 'Acc 22', previewPath: getAssetPath('/build-svgs/acc_24.svg'), canvasPath: getAssetPath('/build-svgs/acc_24.svg') },
-    { id: 'acc_25', name: 'Acc 23', previewPath: getAssetPath('/build-svgs/acc_25.svg'), canvasPath: getAssetPath('/build-svgs/acc_25.svg') },
-    { id: 'acc_28', name: 'Acc 24', previewPath: getAssetPath('/build-svgs/acc_28.svg'), canvasPath: getAssetPath('/build-svgs/acc_28.svg') },
+    { id: 'acc_28', name: 'Acc 23', previewPath: getAssetPath('/build-svgs/acc_28.svg'), canvasPath: getAssetPath('/build-svgs/acc_28.svg') },
     { id: 'acc-cherry', name: 'Cherry', previewPath: getAssetPath('/build-svgs/acc-cherry.svg'), canvasPath: getAssetPath('/build-svgs/acc-cherry.svg') },
     { id: 'acc-cowboy', name: 'Cowboy Hat', previewPath: getAssetPath('/build-svgs/acc-cowboy.svg'), canvasPath: getAssetPath('/build-svgs/acc-cowboy.svg') },
     { id: 'acc-cape', name: 'Cape', previewPath: getAssetPath('/build-svgs/acc-cape.svg'), canvasPath: getAssetPath('/build-svgs/acc-cape.svg') },
@@ -854,6 +856,82 @@ const CanvasButton = ({ id, x = 0, y = 0, width, height, fill, cornerRadius, tin
   );
 };
 
+const MAX_BRUSH_SIZE = 20;
+const SLIDER_REACH = 12; // How far around the slider a press still counts.
+
+// The brush size slider. Pressing anywhere on it moves the circle there, and dragging
+// keeps moving it, even past the slider's ends or off the canvas.
+const BrushSlider = ({ y, width, size, color, canDrag, onChange }) => {
+  const [dragX, setDragX] = useState(null);
+  const stopRef = useRef(null);
+  useEffect(() => () => stopRef.current?.(), []);
+  const sizeX = ((size - 1) / (MAX_BRUSH_SIZE - 1)) * width;
+
+  const startDrag = (e) => {
+    if (e.evt.button || !e.evt.isPrimary) return;
+    stopRef.current?.(); // In case the browser missed the end of the last drag.
+    const container = e.target.getStage().container();
+    const left = e.target.getAbsolutePosition().x + SLIDER_REACH;
+    const { pointerId } = e.evt;
+    const follow = (evt) => {
+      if (evt.pointerId !== pointerId) return null;
+      const x = Math.max(0, Math.min(evt.clientX - container.getBoundingClientRect().left - left, width));
+      onChange(Math.round((x / width) * (MAX_BRUSH_SIZE - 1)) + 1);
+      return x;
+    };
+    const drag = (evt) => {
+      const x = follow(evt);
+      if (x !== null) setDragX(x);
+    };
+    const stop = (evt) => {
+      if (evt && evt.pointerId !== pointerId) return;
+      window.removeEventListener('pointermove', drag);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      stopRef.current = null;
+      setDragX(null);
+    };
+
+    follow(e.evt);
+    if (!canDrag) return;
+    stopRef.current = stop;
+    window.addEventListener('pointermove', drag);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+  const setCursor = (cursor) => (e) => { e.target.getStage().container().style.cursor = cursor; };
+
+  return (
+    <Group y={y}>
+      <Rect y={-2} width={width} height={4} fill="#e5e7eb" cornerRadius={2} listening={false} />
+      <Rect y={-2} width={dragX ?? sizeX} height={4} fill={color} cornerRadius={2} listening={false} />
+      <Circle
+        id="freedraw-slider-thumb"
+        x={dragX ?? sizeX}
+        radius={8}
+        fill="white"
+        stroke={color}
+        strokeWidth={2}
+        shadowColor="black"
+        shadowBlur={4}
+        shadowOpacity={0.2}
+        listening={false}
+      />
+      <Rect
+        id="freedraw-slider-track"
+        x={-SLIDER_REACH}
+        y={-SLIDER_REACH}
+        width={width + SLIDER_REACH * 2}
+        height={SLIDER_REACH * 2}
+        fill="transparent"
+        onPointerDown={startDrag}
+        onMouseEnter={setCursor('pointer')}
+        onMouseLeave={setCursor('default')}
+      />
+    </Group>
+  );
+};
+
 // The pickers show this many recent colors, filled out with the default ones.
 const RECENT_COLORS_SHOWN = 14;
 const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89cff0', '#98fb98', '#ffb347'];
@@ -876,6 +954,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [selectedBody, setSelectedBody] = useState(null);
   const [placedObjects, setPlacedObjects] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const { ask, tell, dialog } = useThemedDialog(currentTheme);
   // Colors for the next part. The pen and fill have their own.
   const [currentColor, setCurrentColor] = useState('#ffffff');
   const [currentOutlineColor, setCurrentOutlineColor] = useState('#000000');
@@ -928,12 +1007,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // selectedId is a part's ID or a drawing's groupId.
   const selectedPart = placedObjects.find(o => o.id === selectedId);
   const selectedDrawing = drawings.find(d => d.groupId === selectedId);
+  // Locked items stay where they are. They can still be selected, recolored, and restacked.
+  const isLocked = (id) => !!placedObjects.find(o => o.id === id)?.locked || isDrawingLocked(drawings.find(d => d.groupId === id));
+  const selectedLocked = isLocked(selectedId);
   const drawingRows = useMemo(() => (selectedDrawing ? visibleColors(selectedDrawing.lines) : []), [selectedDrawing]);
   // Tracks the drawing group currently being built. Cleared when free-draw is
   // disabled so the next session starts a fresh group.
   const currentDrawGroupRef = useRef(null);
   const [brushSize, setBrushSize] = useState(5);
-  const [tempSliderPos, setTempSliderPos] = useState(null);
   const [trashHovered, setTrashHovered] = useState(false);
   const [history, setHistory] = useState([]);
   const [redoHistory, setRedoHistory] = useState([]);
@@ -966,8 +1047,6 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // Refs to track current zoom/pan state for smooth touch gestures
   const stageScaleRef = useRef(1);
   const stagePositionRef = useRef({ x: 0, y: 0 });
-  // Ref to throttle brush size updates with requestAnimationFrame
-  const brushSizeUpdateRef = useRef(null);
   // Ref to track touch/mouse down position to distinguish tap from scroll
   const mouseDownPos = useRef(null);
   // While drawing is off: { x, y, dragId } from pressing the canvas until letting
@@ -1111,7 +1190,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   const handleSaveDesign = () => {
     if (!persistDesign()) {
-      alert('failed to save design. please try again.');
+      tell({ title: 'couldn’t save your design', message: 'please try again.' });
       return;
     }
 
@@ -1122,7 +1201,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       has_drawing: lines.length > 0,
     });
 
-    alert('design saved! ✨');
+    tell({ title: 'design saved!' });
   };
 
 
@@ -1357,6 +1436,27 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setSelectedId(null);
   };
 
+  // The canvas can be resized while the question is up, so this uses the newest deleteItem.
+  const deleteItemRef = useRef(null);
+  useEffect(() => { deleteItemRef.current = deleteItem; });
+  const handleDelete = async () => {
+    const id = selectedId;
+    if (await ask({
+      title: selectedDrawing ? 'delete this drawing?' : 'delete this object?',
+      message: 'you can undo this later.',
+      confirm: 'delete',
+      cancel: 'keep it',
+      danger: true,
+    })) deleteItemRef.current(id);
+  };
+
+  const handleToggleLock = () => {
+    if (!selectedPart && !selectedDrawing) return;
+    saveToHistory();
+    if (selectedDrawing) setLines(prev => lockDrawing(prev, selectedId, !selectedLocked));
+    else handleObjectChange(selectedId, { ...selectedPart, locked: !selectedLocked });
+  };
+
   const handleObjectChange = (id, newAttrs) => {
     setPlacedObjects(prev =>
       prev.map((obj) => (obj.id === id ? newAttrs : obj))
@@ -1430,7 +1530,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (selectedDrawing) {
       nextLines = duplicateDrawing(lines, selectedId, id);
     } else {
-      objects = [...placedObjects, { ...selectedPart, id, x: selectedPart.x + 20, y: selectedPart.y + 20 }];
+      objects = [...placedObjects, { ...selectedPart, id, x: selectedPart.x + 20, y: selectedPart.y + 20, locked: false }];
       const attached = lines.filter(l => l.attachedTo === selectedId);
       nextLines = [...lines, ...attached.map((l, i) => ({ ...l, attachedTo: id, strokeId: `${id}-${i}` }))];
     }
@@ -1889,7 +1989,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const pos = e.target.getStage().getPointerPosition();
     // The selected item moves from anywhere in its box, even behind other things.
     // Anything else has to be visible, so dragging across the body moves nothing.
-    const dragId = isInSelectionBox(pos) ? selectedId : pickAt(pos).find(item => !item.hidden)?.id;
+    const dragId = !selectedLocked && isInSelectionBox(pos) ? selectedId : pickAt(pos).find(item => !item.hidden)?.id;
     pressRef.current = { x: pos.x, y: pos.y, dragId };
   };
 
@@ -1909,6 +2009,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     pressRef.current = null;
     lastTapRef.current = null;
     if (!node) return;
+    if (isLocked(press.dragId)) {
+      setSelectedId(press.dragId); // Shows that it's locked, and the button to unlock it.
+      return;
+    }
     const origin = node.position();
     dragRef.current = { id: press.dragId, node, origin, canceled: false };
     setSelectedId(press.dragId);
@@ -2244,10 +2348,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     mouseDownPos.current = null;
   };
 
-  const handleClear = () => {
-    if (!window.confirm('are you sure you want to clear everything? this will delete your current design and any saved progress.')) {
-      return;
-    }
+  const handleClear = async () => {
+    if (!await ask({
+      title: 'clear everything?',
+      message: 'this deletes your current design and any saved progress. you can’t undo it.',
+      confirm: 'clear all',
+      cancel: 'keep it',
+      danger: true,
+    })) return;
     setPlacedObjects([]);
     setLines([]);
     setSelectedBody(null);
@@ -2416,7 +2524,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       const deadline = Date.now() + 10000;
       while (!isEmpty && !artworkReady()) {
         if (Date.now() > deadline) {
-          alert('your creature is still loading. please try again in a moment.');
+          tell({ title: 'still loading', message: 'your creature isn’t ready yet. please try again in a moment.' });
           return null;
         }
         await new Promise(resolve => setTimeout(resolve, 100));
@@ -2436,10 +2544,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         stage.position(position);
       }
       if (canvas) return { blob: await canvasToBlob(canvas, 'image/png'), canvas };
-      alert('your canvas is empty. add something to your creature first.');
+      tell({ title: 'your canvas is empty', message: 'add something to your creature first.' });
     } catch (e) {
       console.error('Failed to capture creature:', e);
-      alert('your creature image could not be created. please try again.');
+      tell({ title: 'couldn’t create your image', message: 'please try again.' });
     } finally {
       capturingRef.current = false;
       setCapturing(null);
@@ -2450,14 +2558,24 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // Opens the customs form with this creature attached.
   const handleRequestCreature = async () => {
     if (fromForm && isEmpty) {
-      if (window.confirm('your canvas is empty, so there’s no design to save. return to the form anyway?')) onTabChange('customs');
+      if (await ask({
+        title: 'your canvas is empty',
+        message: 'there’s no design to save. return to the form anyway?',
+        confirm: 'return',
+        cancel: 'stay here',
+      })) onTabChange('customs');
       return;
     }
     const captured = await captureCreature('white', 'request');
     if (!captured) return;
     // Leaving this page clears the canvas, so save the design first.
     const saved = persistDesign();
-    if (!saved && !window.confirm('your design could not be saved, so you won’t be able to edit it after leaving this page. continue?')) return;
+    if (!saved && !await ask({
+      title: 'couldn’t save your design',
+      message: 'you won’t be able to edit it after you leave this page. continue anyway?',
+      confirm: 'continue',
+      cancel: 'stay here',
+    })) return;
     setPendingDesign({
       blob: captured.blob,
       bodyShape: bodyShapeForBuilderId(selectedBody?.id),
@@ -2838,18 +2956,31 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                     ⏬ To Back
                   </button>
                 </div>
-                <button
-                  className="w-full py-1.5 px-2 rounded-xl text-[13px] font-medium soft-hover flex items-center justify-center gap-1.5"
-                  style={{
-                    background: currentTheme?.id === 'midnightVelvetMeadow'
-                      ? 'rgba(255, 100, 100, 0.3)'
-                      : 'rgba(255, 100, 100, 0.2)',
-                    color: currentTheme?.id === 'midnightVelvetMeadow' ? '#ff9999' : '#cc0000',
-                  }}
-                  onClick={() => deleteItem(selectedId)}
-                >
-                  🗑️ {selectedDrawing ? 'Delete Drawing' : 'Delete Object'}
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
+                    style={{
+                      background: 'var(--bg-gradient-start)',
+                      color: 'var(--text-primary)',
+                    }}
+                    title={selectedLocked ? 'let it move again' : 'keep it in place'}
+                    onClick={handleToggleLock}
+                  >
+                    {selectedLocked ? '🔓 Unlock' : '🔒 Lock'}
+                  </button>
+                  <button
+                    className="py-1 px-2 rounded-xl text-[13px] font-medium soft-hover text-center"
+                    style={{
+                      background: currentTheme?.id === 'midnightVelvetMeadow'
+                        ? 'rgba(255, 100, 100, 0.3)'
+                        : 'rgba(255, 100, 100, 0.2)',
+                      color: currentTheme?.id === 'midnightVelvetMeadow' ? '#ff9999' : '#cc0000',
+                    }}
+                    onClick={handleDelete}
+                  >
+                    🗑️ Delete
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -3142,6 +3273,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
               <SelectionHandles
                 transformerRef={transformerRef}
                 selectedId={partsLocked ? null : selectedId}
+                locked={selectedLocked}
                 getNode={getNode}
                 theme={currentTheme}
               />
@@ -3416,119 +3548,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                           listening={false}
                         />
 
-                        {/* Slider background track */}
-                        <Rect
-                          id="freedraw-slider-bg"
-                          y={stageSize.width < 600 ? 16 : 18}
-                          width={stageSize.width < 600 ? 110 : 125}
-                          height={4}
-                          fill="#e5e7eb"
-                          cornerRadius={2}
-                          listening={false}
-                        />
-
-                        {/* Slider filled track */}
-                        <Rect
-                          y={stageSize.width < 600 ? 16 : 18}
-                          width={((brushSize - 1) / 19) * (stageSize.width < 600 ? 110 : 125)}
-                          height={4}
-                          fill={currentTheme?.colors?.accentPrimary || '#ff9dda'}
-                          cornerRadius={2}
-                          listening={false}
-                        />
-
-                        {/* Slider thumb */}
-                        <Circle
-                          id="freedraw-slider-thumb"
-                          x={tempSliderPos !== null ? tempSliderPos : ((brushSize - 1) / 19) * (stageSize.width < 600 ? 110 : 125)}
+                        <BrushSlider
                           y={stageSize.width < 600 ? 18 : 20}
-                          radius={8}
-                          fill="white"
-                          stroke={currentTheme?.colors?.accentPrimary || '#ff9dda'}
-                          strokeWidth={2}
-                          shadowColor="black"
-                          shadowBlur={4}
-                          shadowOpacity={0.2}
-                          draggable={true}
-                          dragBoundFunc={(pos) => {
-                            const minX = 0;
-                            const maxX = stageSize.width < 600 ? 110 : 125;
-                            const newX = Math.max(minX, Math.min(pos.x, maxX));
-                            return {
-                              x: newX,
-                              y: stageSize.width < 600 ? 18 : 20
-                            };
-                          }}
-                          onDragStart={() => {
-                            setTempSliderPos(((brushSize - 1) / 19) * (stageSize.width < 600 ? 110 : 125));
-                          }}
-                          onDragMove={(e) => {
-                            const x = e.target.x();
-                            setTempSliderPos(x);
-                            const maxX = stageSize.width < 600 ? 110 : 125;
-                            const newBrushSize = Math.round((x / maxX) * 19) + 1;
-                            const clampedSize = Math.max(1, Math.min(20, newBrushSize));
-
-                            // Throttle brush size updates using requestAnimationFrame
-                            if (brushSizeUpdateRef.current) {
-                              cancelAnimationFrame(brushSizeUpdateRef.current);
-                            }
-                            brushSizeUpdateRef.current = requestAnimationFrame(() => {
-                              setBrushSize(clampedSize);
-                              brushSizeUpdateRef.current = null;
-                            });
-                          }}
-                          onDragEnd={() => {
-                            // Cancel any pending updates
-                            if (brushSizeUpdateRef.current) {
-                              cancelAnimationFrame(brushSizeUpdateRef.current);
-                              brushSizeUpdateRef.current = null;
-                            }
-                            setTempSliderPos(null);
-                          }}
-                          onMouseEnter={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'pointer';
-                          }}
-                          onMouseLeave={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'default';
-                          }}
-                        />
-
-                        {/* Clickable track to jump to position */}
-                        <Rect
-                          id="freedraw-slider-track"
-                          y={stageSize.width < 600 ? 10 : 12}
                           width={stageSize.width < 600 ? 110 : 125}
-                          height={16}
-                          fill="transparent"
-                          onClick={(e) => {
-                            const stage = e.target.getStage();
-                            const pointerPos = stage.getPointerPosition();
-                            const groupPos = e.target.getAbsolutePosition();
-                            const clickX = pointerPos.x - groupPos.x;
-                            const maxX = stageSize.width < 600 ? 110 : 125;
-                            const newBrushSize = Math.round((clickX / maxX) * 19) + 1;
-                            setBrushSize(Math.max(1, Math.min(20, newBrushSize)));
-                          }}
-                          onTap={(e) => {
-                            const stage = e.target.getStage();
-                            const pointerPos = stage.getPointerPosition();
-                            const groupPos = e.target.getAbsolutePosition();
-                            const clickX = pointerPos.x - groupPos.x;
-                            const maxX = stageSize.width < 600 ? 110 : 125;
-                            const newBrushSize = Math.round((clickX / maxX) * 19) + 1;
-                            setBrushSize(Math.max(1, Math.min(20, newBrushSize)));
-                          }}
-                          onMouseEnter={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'pointer';
-                          }}
-                          onMouseLeave={(e) => {
-                            const container = e.target.getStage().container();
-                            container.style.cursor = 'default';
-                          }}
+                          size={brushSize}
+                          color={currentTheme?.colors?.accentPrimary || '#ff9dda'}
+                          canDrag={!panMode && !spacePressed}
+                          onChange={setBrushSize}
                         />
                       </Group>
                     </Group>
@@ -3684,7 +3710,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   onSendBackward={() => handleMoveLayer('down')}
                   onMoveToFront={() => handleMoveLayer('front')}
                   onMoveToBack={() => handleMoveLayer('back')}
-                  onDelete={() => deleteItem(selectedId)}
+                  isLocked={selectedLocked}
+                  onToggleLock={handleToggleLock}
+                  onDelete={handleDelete}
                   theme={currentTheme}
                 />
               )}
@@ -3702,6 +3730,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       )}
 
       {contestDesign && <ContestEntryModal design={contestDesign} theme={currentTheme} onClose={closeContest} />}
+      {dialog}
     </motion.div>
   );
 };

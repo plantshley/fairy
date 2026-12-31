@@ -96,19 +96,35 @@ export const takePendingDesign = () => {
   return { design, targetId };
 };
 
+// The design saved on the Build page, and the one attached to this creature.
+const designsFor = (creatureId) => {
+  const current = localStorage.getItem(BUILDER_KEY);
+  return {
+    current,
+    wanted: images.find((image) => image.kind === 'design' && image.creatureId === creatureId)?.builderState,
+    // Safe to swap out: it can be reopened from the creature it's attached to.
+    attached: images.some((image) => image.builderState === current),
+  };
+};
+
+/** Whether prepareBuilder would replace a saved design that isn't stored anywhere else. */
+export const wouldReplaceDesign = (creatureId) => {
+  try {
+    const { current, wanted, attached } = designsFor(creatureId);
+    return !!wanted && !!current && current !== wanted && !attached;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Call before opening the Build page from a creature's card. Loads that
- * creature's design, or a blank canvas if it has none. Returns false if the
- * person decides to keep the design they have saved there.
+ * creature's design, or a blank canvas if it has none.
  */
 export const prepareBuilder = (creatureId) => {
   try {
-    const current = localStorage.getItem(BUILDER_KEY);
-    const wanted = images.find((image) => image.kind === 'design' && image.creatureId === creatureId)?.builderState;
-    // Safe to swap out: it can be reopened from the creature it's attached to.
-    const attached = images.some((image) => image.builderState === current);
+    const { current, wanted, attached } = designsFor(creatureId);
     if (wanted && current !== wanted) {
-      if (current && !attached && !window.confirm('This will replace the other design you saved on the Build page. Continue?')) return false;
       localStorage.setItem(BUILDER_KEY, wanted);
     } else if (!wanted && attached) {
       localStorage.removeItem(BUILDER_KEY);
@@ -117,7 +133,6 @@ export const prepareBuilder = (creatureId) => {
   } catch {
     // Storage is blocked, so the Build page opens blank.
   }
-  return true;
 };
 
 /** Reads back what the Build page just saved, to attach to the request. */

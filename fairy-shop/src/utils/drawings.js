@@ -91,9 +91,14 @@ export const flipDrawing = (lines, groupId) => {
 export const duplicateDrawing = (lines, groupId, newGroupId, offset = 20) => {
   const copy = lines
     .filter((line) => inDrawing(line, groupId))
-    .map((line, i) => ({ ...line, groupId: newGroupId, strokeId: `${newGroupId}-${i}` }));
+    .map((line, i) => ({ ...line, groupId: newGroupId, strokeId: `${newGroupId}-${i}`, locked: false }));
   return [...lines, ...transformDrawing(copy, newGroupId, [1, 0, 0, 1, offset, offset])];
 };
+
+/** Keeps a drawing in place, or lets it move again. */
+export const lockDrawing = (lines, groupId, locked) => mapDrawing(lines, groupId, (line) => ({ ...line, locked }));
+// An eraser stroke added later isn't marked, so any marked line counts.
+export const isDrawingLocked = (drawing) => !!drawing?.lines.some((line) => line.locked);
 
 export const removeDrawing = (lines, groupId) => lines.filter((line) => !inDrawing(line, groupId));
 

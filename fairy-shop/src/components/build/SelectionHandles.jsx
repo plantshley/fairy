@@ -15,7 +15,8 @@ const isTooSmall = (oldBox, newBox, anchor) => {
 };
 
 // The resize and turn handles, in a layer above all the art so nothing covers them.
-export const SelectionHandles = ({ transformerRef, selectedId, getNode, theme }) => {
+// Something locked only gets a dashed outline.
+export const SelectionHandles = ({ transformerRef, selectedId, locked, getNode, theme }) => {
   // After every render: zooming, new layers, and edits all change what the box fits.
   useEffect(() => {
     const transformer = transformerRef.current;
@@ -34,6 +35,9 @@ export const SelectionHandles = ({ transformerRef, selectedId, getNode, theme })
           anchorStroke={theme?.colors?.accentPrimary || '#ff9dda'}
           anchorFill={theme?.colors?.accentSecondary || '#c5a3ff'}
           borderStrokeWidth={2}
+          borderDash={locked ? [6, 5] : []}
+          resizeEnabled={!locked}
+          rotateEnabled={!locked}
           anchorSize={14}
           anchorCornerRadius={2}
           boundBoxFunc={(oldBox, newBox) => (isTooSmall(oldBox, newBox, transformerRef.current?.getActiveAnchor() ?? '') ? oldBox : newBox)}

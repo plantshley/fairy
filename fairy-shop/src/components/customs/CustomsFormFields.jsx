@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { BODY_SHAPES, JOTFORM_URL, MAX_CREATURES, MAX_PHOTOS, PAYMENT_METHODS, SIZES } from '../../customsConfig';
 import { creatureKey, fieldId } from '../../hooks/useCustomsForm';
-import { prepareBuilder } from '../../utils/customsHandoff';
+import { useThemedDialog } from '../../hooks/useThemedDialog';
+import { prepareBuilder, wouldReplaceDesign } from '../../utils/customsHandoff';
 import { BodyShapePicker } from './BodyShapePicker';
 import { ColorSwatches } from './ColorSwatches';
 import { SparkleButton } from './SparkleButton';
@@ -262,9 +263,23 @@ export const CustomsFormFields = ({ form, currentTheme, onEditCreature }) => {
   const sending = status === 'sending';
   const several = values.creatures.length > 1;
   const scope = { values, errors: form.errors, keyOf: (name) => name, setValue };
+  const { ask, dialog } = useThemedDialog(currentTheme);
+
+  const openBuilder = async (creatureId) => {
+    if (wouldReplaceDesign(creatureId) && !await ask({
+      title: 'replace your saved design?',
+      message: 'if you edit this creature, you’ll lose the other design you saved on the build page.',
+      confirm: 'replace',
+      cancel: 'keep it',
+      danger: true,
+    })) return;
+    prepareBuilder(creatureId);
+    onEditCreature();
+  };
 
   return (
     <ThemeContext.Provider value={currentTheme}>
+      {dialog}
       <form className="cform" onSubmit={form.submit} noValidate aria-busy={sending}>
         {/* Locked while sending, so nothing is typed after the answers have left. */}
         <fieldset className="cform-body" disabled={sending}>
@@ -286,7 +301,7 @@ export const CustomsFormFields = ({ form, currentTheme, onEditCreature }) => {
               creature={creature}
               index={index}
               sending={sending}
-              onOpenBuilder={(id) => prepareBuilder(id) && onEditCreature()}
+              onOpenBuilder={openBuilder}
             />
           ))}
           <Notice form={form} at="list" focus />

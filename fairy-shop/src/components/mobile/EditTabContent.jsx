@@ -10,6 +10,8 @@ export const EditTabContent = ({
   onSendBackward,
   onMoveToFront,
   onMoveToBack,
+  isLocked,
+  onToggleLock,
   onDelete,
   theme,
 }) => {
@@ -32,6 +34,8 @@ export const EditTabContent = ({
     { id: 'sendBackward', label: 'Send Backward', icon: '⬇', onClick: onSendBackward },
     { id: 'toFront', label: 'Bring to Front', icon: '⏫', onClick: onMoveToFront },
     { id: 'toBack', label: 'Send to Back', icon: '⏬', onClick: onMoveToBack },
+    { id: 'lock', label: isLocked ? 'Unlock' : 'Lock', icon: isLocked ? '🔓' : '🔒', onClick: onToggleLock },
+    { id: 'delete', label: 'Delete', icon: '🗑️', onClick: onDelete, style: deleteButtonStyle },
   ];
 
   if (!selectedId) {
@@ -63,7 +67,7 @@ export const EditTabContent = ({
           <motion.button
             key={action.id}
             className="py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 soft-hover justify-center"
-            style={buttonStyle}
+            style={action.style ?? buttonStyle}
             onClick={action.onClick}
             whileTap={{ scale: 0.98 }}
           >
@@ -73,16 +77,6 @@ export const EditTabContent = ({
         ))}
       </div>
 
-      {/* Delete button - full width below */}
-      <motion.button
-        className="w-full py-1.5 px-2 rounded-xl text-xs sm:text-sm md:text-base flex items-center gap-1.5 soft-hover justify-center"
-        style={deleteButtonStyle}
-        onClick={onDelete}
-        whileTap={{ scale: 0.98 }}
-      >
-        <span className="text-sm sm:text-base md:text-lg">🗑️</span>
-        <span>{isDrawing ? 'Delete Drawing' : 'Delete Object'}</span>
-      </motion.button>
 
       <p className="text-center text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
         tap the same spot again to pick what’s behind it

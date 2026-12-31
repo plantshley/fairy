@@ -278,6 +278,12 @@
   .theme-pixel .pxbtn--nav-icon { --side: calc(1lh + 0.75rem); font-size: 11px; }
 }
 
+/* Pop-ups that ask or tell something. */
+.theme-pixel .themed-dialog {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--d-plum), 4px 4px 0 0 var(--d-plum);
+}
+
 /* The four big buttons on the home page. They press in like .pxbtn. */
 .theme-pixel .px-action {
   box-shadow: inset 0 0 0 3px var(--d-plum), 4px 4px 0 0 var(--d-plum);
@@ -474,13 +480,13 @@
   --font-body: 'Silkscreen', 'Pixelify Sans', monospace;
 }
 
-/* Silkscreen only has capitals and runs wide, so the theme picker and accessibility
-   panel use the title font for everything. */
-.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel) {
+/* Silkscreen only has capitals and runs wide, so the theme picker, accessibility
+   panel, and pop-ups use the title font. */
+.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel, .themed-dialog) {
   --font-decorative: var(--font-heading);
   font-family: var(--font-heading);
 }
-.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel) .font-bonbon {
+.theme-pixel:not(.accessible-fonts) :is(.theme-picker, .a11y-panel, .themed-dialog) .font-bonbon {
   font-size: 1.25rem;
   line-height: 1.3;
 }
