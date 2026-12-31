@@ -44,7 +44,7 @@ import { designSignature } from '../utils/designSignature';
 import { resizeDesign } from '../utils/resizeDesign';
 import { themeEmoji } from '../utils/themeEmoji';
 import { forgetDesign, loadDesign, setAsideDesign, storeDesign } from '../utils/designStorage';
-import { designFromFile, designToFile } from '../utils/designFile';
+import { designFromFile, designToFile, fileNameFor } from '../utils/designFile';
 import { cameFromForm, savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
@@ -992,6 +992,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // they start on and are clipped to its shape. See the attached-drawing helpers above.
   const [stayInside, setStayInside] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [designName, setDesignName] = useState(''); // For exported files.
   const [fromForm] = useState(cameFromForm);
   // { open, closes } while the design contest is running, otherwise null.
   const [contest, setContest] = useState(() => (CONTEST_ENABLED ? lastKnownContest() : null));
@@ -1140,6 +1141,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
         // Parts and drawings used to share a color.
         if (state.drawingColor || state.currentColor) setDrawingColor(state.drawingColor || state.currentColor);
         if (state.brushSize) setBrushSize(state.brushSize);
+        if (state.name) setDesignName(state.name);
         // Restore recent colors so the palette survives a refresh once saved.
         if (Array.isArray(state.recentColors) && state.recentColors.length > 0) {
           setRecentColors(state.recentColors);
@@ -1187,6 +1189,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   const currentDesign = () => ({
     version: DESIGN_VERSION,
+    name: designName,
     selectedBody,
     placedObjects,
     lines,
@@ -1225,13 +1228,13 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const seenDesignRef = useRef(null);
   useEffect(() => {
     const seen = seenDesignRef.current;
-    const now = { settledCount, pieces: [selectedBody, placedObjects, lines, bodySizeMultiplier] };
+    const now = { settledCount, pieces: [selectedBody, placedObjects, lines, bodySizeMultiplier, designName] };
     seenDesignRef.current = now;
     if (seen?.settledCount === settledCount && now.pieces.some((piece, i) => piece !== seen.pieces[i])) unsavedRef.current = true;
     if (!unsavedRef.current) return;
     const timer = setTimeout(() => autosaveRef.current(), 1000);
     return () => clearTimeout(timer);
-  }, [settledCount, selectedBody, placedObjects, lines, bodySizeMultiplier]);
+  }, [settledCount, selectedBody, placedObjects, lines, bodySizeMultiplier, designName]);
   useEffect(() => {
     const saveNow = () => autosaveRef.current();
     const onHide = () => { if (document.hidden) saveNow(); };
@@ -1316,13 +1319,15 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     };
   }, []);
 
-  // Save current state to history
-  const saveToHistory = () => {
+  // Save current state to history. Only uploads change the name, so only their steps
+  // have one. Otherwise undoing an edit would undo a name typed after it.
+  const saveToHistory = (extra = {}) => {
     setHistory([...history, {
       placedObjects: [...placedObjects],
       lines: [...lines],
       selectedBody: selectedBody ? { ...selectedBody } : null,
       bodySizeMultiplier,
+      ...extra,
     }]);
     // Clear redo history when new changes are made
     setRedoHistory([]);
@@ -1338,15 +1343,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const handleUndo = () => {
     if (history.length === 0) return;
 
+    const lastState = history[history.length - 1];
+    const hasName = lastState.name !== undefined;
     // Save current state to redo history before undoing
     setRedoHistory([...redoHistory, {
       placedObjects: [...placedObjects],
       lines: [...lines],
       selectedBody: selectedBody ? { ...selectedBody } : null,
       bodySizeMultiplier,
+      ...(hasName && { name: designName }),
     }]);
 
-    const lastState = history[history.length - 1];
+    if (hasName) setDesignName(lastState.name);
     setPlacedObjects(lastState.placedObjects);
     setLines(lastState.lines);
     setSelectedBody(lastState.selectedBody);
@@ -1361,15 +1369,18 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const handleRedo = () => {
     if (redoHistory.length === 0) return;
 
+    const lastRedoState = redoHistory[redoHistory.length - 1];
+    const hasName = lastRedoState.name !== undefined;
     // Save current state to history before redoing
     setHistory([...history, {
       placedObjects: [...placedObjects],
       lines: [...lines],
       selectedBody: selectedBody ? { ...selectedBody } : null,
       bodySizeMultiplier,
+      ...(hasName && { name: designName }),
     }]);
 
-    const lastRedoState = redoHistory[redoHistory.length - 1];
+    if (hasName) setDesignName(lastRedoState.name);
     setPlacedObjects(lastRedoState.placedObjects);
     setLines(lastRedoState.lines);
     setSelectedBody(lastRedoState.selectedBody);
@@ -1665,8 +1676,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
 
   // Handle spacebar for panning
   useEffect(() => {
-    // Space pans the canvas, except in a dialog or color picker, where people type and press buttons.
-    const inDialog = (e) => !!e.target.closest?.('[role="dialog"], .pcr-app');
+    // Space pans the canvas, except in a dialog, color picker, or text box, where people type and press buttons.
+    const inDialog = (e) => !!e.target.closest?.('[role="dialog"], .pcr-app, input[type="text"]');
 
     const handleKeyDown = (e) => {
       if (e.code === 'Space' && !e.repeat && !inDialog(e)) {
@@ -2429,6 +2440,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setHistory([]);
     setRedoHistory([]);
     setRecentColors(DEFAULT_RECENT_COLORS);
+    setDesignName('');
     // Also clear saved state
     unsavedRef.current = false;
     setSettledCount(n => n + 1);
@@ -2573,21 +2585,41 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       background,
     });
 
+    const fileName = fileNameFor(designName);
     if (background === 'file') {
       const url = URL.createObjectURL(designToFile(currentDesign()));
-      download(url, 'my-creature.json');
+      download(url, `${fileName}.json`);
       setTimeout(() => URL.revokeObjectURL(url), 60000); // Some browsers read it a little later.
+      tell({
+        title: 'save file ready!',
+        message: (
+          <>
+            it’s called <span className="keep-case break-words">{fileName}.json</span>. to edit it again on any device,{' '}
+            {isMobileLayout ? 'open the body tab and tap upload save file' : 'click upload on this page'}, then choose the file.
+          </>
+        ),
+        confirm: 'got it',
+        hideKey: 'fairy-hide-save-file-help',
+      });
       return;
     }
 
     const output = renderCreatureCanvas(background);
     if (!output) return;
     // PNG for lossless quality
-    download(output.toDataURL('image/png'), background === 'transparent' ? 'my-creature.png' : `my-creature-${background}.png`);
+    download(output.toDataURL('image/png'), `${fileName}${background === 'transparent' ? '' : `-${background}`}.png`);
   };
 
   const fileInputRef = useRef(null);
-  const handleUpload = () => fileInputRef.current.click();
+  const handleUpload = async () => {
+    if (await ask({
+      title: 'open a save file',
+      message: `choose a .json file you made with export, then save file. ${isEmpty ? 'pictures can’t be edited.' : 'your canvas gets replaced, but you can undo that.'}`,
+      confirm: 'choose file',
+      cancel: 'cancel',
+      hideKey: 'fairy-hide-upload-help',
+    })) fileInputRef.current?.click();
+  };
   const handleFile = async (e) => {
     const file = e.target.files[0];
     e.target.value = ''; // So the same file can be picked again.
@@ -2610,11 +2642,12 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   useEffect(() => {
     openDesignRef.current = (design) => {
       const { resizeObjects, resizeLines } = resizeDesign(design.stageSize, stageSize);
-      saveToHistory();
+      saveToHistory({ name: designName });
       setSelectedBody(design.selectedBody);
       setPlacedObjects(resizeObjects(design.placedObjects));
       setLines(resizeLines(design.lines));
       setBodySizeMultiplier(design.bodySizeMultiplier);
+      setDesignName(design.name);
       setSelectedId(null);
       setFreeDrawMode(false);
       setExportMenuOpen(false);
@@ -3266,7 +3299,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
             <ActionButton onClick={handleUpload} title="open a save file">📂 upload</ActionButton>
             {exportMenuOpen && !isMobileLayout && (
               <div className="col-span-full">
-                <ExportOptions onExport={handleExport} />
+                <ExportOptions onExport={handleExport} name={designName} onNameChange={setDesignName} />
               </div>
             )}
             <ActionButton swapped onClick={handleSaveDesign}>{`${themeEmoji(currentTheme)} save`}</ActionButton>
@@ -3754,7 +3787,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   bodySizeMultiplier={bodySizeMultiplier}
                   onBodySelect={handleBodySelect}
                   onSizeChange={setBodySizeMultiplier}
-                  onHistorySave={saveToHistory}
+                  onHistorySave={() => saveToHistory()}
                   onUpload={handleUpload}
                   theme={currentTheme}
                 />
@@ -3820,6 +3853,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           variant="modal"
           theme={currentTheme}
           onExport={handleExport}
+          name={designName}
+          onNameChange={setDesignName}
           onClose={() => setExportMenuOpen(false)}
         />
       )}

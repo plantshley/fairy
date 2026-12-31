@@ -1,6 +1,10 @@
 import { motion } from 'framer-motion';
 import { PanelHeading } from '../PanelHeading';
 
+// Sized to fill the buttons, which are 3, 4, or 5 across.
+const EMOJI_SIZE = 'text-[12vw] sm:text-6xl leading-none sm:leading-none';
+const NAME_SIZE = 'text-[clamp(13px,4vw,16px)] sm:text-lg md:text-base font-semibold leading-tight sm:leading-tight md:leading-tight text-center';
+
 export const BodyTypeTabContent = ({
   bodyTypes,
   selectedBody,
@@ -51,8 +55,8 @@ export const BodyTypeTabContent = ({
             className={`p-1 rounded-lg transition-all shadow-md flex items-center justify-center ${
               // The wide one shares its row with the upload button, except at 5 across.
               body.wide
-                ? 'col-span-3 sm:col-span-2 md:col-span-1 gap-2 md:gap-0 md:flex-col md:aspect-square'
-                : 'col-span-2 sm:col-span-1 flex-col aspect-square'
+                ? 'col-span-3 sm:col-span-2 md:col-span-1 min-h-20 gap-1 min-[360px]:gap-2 md:gap-1.5 md:flex-col md:aspect-square'
+                : 'col-span-2 sm:col-span-1 gap-1.5 flex-col aspect-square'
             } ${
               selectedBody?.id === body.id
                 ? body.wide ? 'ring-2 ring-inset' : 'ring-2 ring-offset-1 scale-105'
@@ -67,9 +71,9 @@ export const BodyTypeTabContent = ({
             }}
             onClick={() => onBodySelect(body)}
           >
-            <div className={`text-2xl sm:text-3xl ${body.wide ? 'md:mb-0.5' : 'mb-0.5'}`}>{body.emoji}</div>
+            <div className={EMOJI_SIZE}>{body.emoji}</div>
             <div
-              className="text-[10px] sm:text-xs md:text-sm font-semibold leading-tight text-center"
+              className={NAME_SIZE}
               style={{ color: 'var(--text-primary)' }}
             >
               {body.name}
@@ -78,12 +82,12 @@ export const BodyTypeTabContent = ({
         ))}
         <button
           type="button"
-          className="col-span-3 sm:col-span-1 md:col-span-full p-1 md:py-2 rounded-lg transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
+          className="col-span-3 sm:col-span-1 md:col-span-full min-h-20 p-1 rounded-lg transition-all shadow-md flex sm:flex-col md:flex-row items-center justify-center gap-2 active:scale-95"
           style={{ backgroundColor: buttonColor }}
           onClick={onUpload}
         >
-          <span className="text-2xl sm:text-3xl" aria-hidden="true">📂</span>
-          <span className="text-[10px] sm:text-xs md:text-sm font-semibold leading-tight text-center" style={{ color: 'var(--text-primary)' }}>
+          <span className={EMOJI_SIZE} aria-hidden="true">📂</span>
+          <span className={NAME_SIZE} style={{ color: 'var(--text-primary)' }}>
             Upload save file
           </span>
         </button>

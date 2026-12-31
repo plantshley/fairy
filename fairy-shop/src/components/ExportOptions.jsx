@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { fileNameFor, MAX_NAME_LENGTH } from '../utils/designFile';
 
 const OPTIONS = [
   { id: 'transparent', label: 'Transparent' },
@@ -22,8 +23,23 @@ const swatchStyle = (id) => {
   return { backgroundColor: id === 'black' ? '#000000' : '#ffffff' };
 };
 
-const OptionButtons = ({ onExport }) => (
+const OptionButtons = ({ onExport, name, onNameChange }) => (
   <div className="space-y-1.5">
+    <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+      Design name
+      {/* 16px, because iPhones zoom in on anything smaller. */}
+      <input
+        type="text"
+        className="mt-1 w-full py-1.5 px-3 rounded-xl text-base lg:text-sm"
+        style={{ background: 'transparent', color: 'var(--text-primary)', borderColor: 'var(--accent-primary)' }}
+        value={name}
+        maxLength={MAX_NAME_LENGTH}
+        placeholder={fileNameFor('')}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => onNameChange(e.target.value)}
+      />
+    </label>
     {OPTIONS.map((opt) => (
       <button
         key={opt.id}
@@ -52,13 +68,13 @@ const OptionButtons = ({ onExport }) => (
 
 // Background choices for the PNG export, and the save file. `inline` renders under the desktop
 // Export button; `modal` is the mobile popup opened from the quick actions.
-export const ExportOptions = ({ onExport, onClose, variant = 'inline', theme }) => {
-  if (variant === 'inline') return <OptionButtons onExport={onExport} />;
-  return <ExportModal onExport={onExport} onClose={onClose} theme={theme} />;
+export const ExportOptions = ({ onClose, variant = 'inline', theme, ...options }) => {
+  if (variant === 'inline') return <OptionButtons {...options} />;
+  return <ExportModal onClose={onClose} theme={theme} options={options} />;
 };
 
 // Portaled to <body> so it stacks above the fixed nav and theme buttons.
-const ExportModal = ({ onExport, onClose, theme }) => {
+const ExportModal = ({ onClose, theme, options }) => {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -84,7 +100,7 @@ const ExportModal = ({ onExport, onClose, theme }) => {
         <p className="text-sm font-medium mb-3 text-center" style={{ color: 'var(--text-primary)' }}>
           Export
         </p>
-        <OptionButtons onExport={onExport} />
+        <OptionButtons {...options} />
         <button
           className="mt-3 w-full py-1.5 text-xs"
           style={{ color: 'var(--text-secondary)' }}

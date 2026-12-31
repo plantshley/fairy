@@ -7,7 +7,8 @@ import { HoverSparkles } from './HoverSparkles';
 import './pixel/pixelCanvas';
 
 // How long the "choose your theme" bubble stays up once it's on the screen. It
-// shows once per page load, and again when someone leaves the pixel theme.
+// shows once per page load, the first time someone leaves the pixel home page, and
+// when they switch themes with that page's own picker.
 const BUBBLE_DURATION_MS = 8000;
 
 // Pet / feed / play button colors from the pixel home.
@@ -73,11 +74,6 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
   const [showBubble, setShowBubble] = useState(true);
 
   const pixel = currentTheme?.layout === 'pixel';
-  const [wasPixel, setWasPixel] = useState(pixel);
-  if (wasPixel !== pixel) {
-    setWasPixel(pixel);
-    if (wasPixel) setShowBubble(true);
-  }
 
   // On the build page the creature sits top-left at every size, smaller so it
   // clears the control panel. Under the pixel theme the build page's NavBar
@@ -88,6 +84,16 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
   // the floating creature + speech bubble are hidden there. It stays on the other
   // pixel pages as the escape hatch back to the standard themes.
   const hideCreature = pixel && activeTab === 'home';
+
+  // The creature is back, so point it out. While it was hidden, only the page's own
+  // picker could have changed the theme.
+  const [wasHidden, setWasHidden] = useState(hideCreature);
+  const [hasLeftPixelHome, setHasLeftPixelHome] = useState(false);
+  if (wasHidden !== hideCreature) {
+    setWasHidden(hideCreature);
+    if (wasHidden && (!pixel || !hasLeftPixelHome)) setShowBubble(true);
+    if (wasHidden && pixel) setHasLeftPixelHome(true);
+  }
 
   const bubbleVisible = showBubble && !onBuild && !hideCreature;
   useEffect(() => {

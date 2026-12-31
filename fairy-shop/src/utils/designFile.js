@@ -4,6 +4,12 @@ import { designToJson } from './designStorage';
 import { convertDesign } from './drawings';
 
 const APP = 'kirametki designer';
+export const MAX_NAME_LENGTH = 60;
+
+/** A design's name as a file name, without its ending. */
+export const fileNameFor = (name) => (name ?? '')
+  .replace(/[\\/:*?"<>|\p{Cc}]/gu, '') // Not allowed in file names.
+  .replace(/^[\s.]+|[\s.]+$/g, '') || 'my-creature';
 
 export const designToFile = (design) => new Blob(
   [`{"app":"${APP}","design":${designToJson({ ...design, history: [], redoHistory: [] })}}`],
@@ -83,6 +89,7 @@ export const designFromFile = (text) => {
     placedObjects: placedObjects.map(checkPart),
     lines: lines.map(checkLine),
     bodySizeMultiplier: bodySizeMultiplier ? number(bodySizeMultiplier) : null,
+    name: typeof design.name === 'string' ? design.name.slice(0, MAX_NAME_LENGTH) : '',
     stageSize: stageSize?.width > 0 && stageSize?.height > 0 ? { width: stageSize.width, height: stageSize.height } : fail(),
   };
 };

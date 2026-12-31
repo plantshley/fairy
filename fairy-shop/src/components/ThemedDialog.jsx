@@ -1,13 +1,16 @@
 // A small pop-up in the site's own style, used in place of the browser's alert
 // and confirm. Open it with the useThemedDialog hook. Portaled to <body> like the
 // export dialog.
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { SingleDeco } from './SingleDeco';
 
-// With no cancel text, it only has the one button.
-export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = false, onClose }) => {
+// With no cancel text, it only has the one button. With a hideKey, it has a "don't
+// show this again" box, and onClose's second argument is whether it's checked.
+export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = false, hideKey, onClose }) => {
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+  const close = useCallback((answer) => onClose(answer, dontShowAgain), [onClose, dontShowAgain]);
   const panelRef = useRef(null);
   const startRef = useRef(null);
   const pixel = theme?.layout === 'pixel';
@@ -21,16 +24,16 @@ export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = 
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose(false);
+      if (e.key === 'Escape') close(false);
       if (e.key !== 'Tab') return;
-      const buttons = [...panelRef.current.querySelectorAll('button')];
+      const buttons = [...panelRef.current.querySelectorAll('button, input')];
       const next = (buttons.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
       e.preventDefault();
       buttons[next].focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [close]);
 
   const dangerText = theme?.isDark ? '#ff9999' : '#cc0000';
   const quietFill = theme?.isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)';
@@ -47,7 +50,7 @@ export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      onClick={() => onClose(false)}
+      onClick={() => close(false)}
     >
       <motion.div
         ref={panelRef}
@@ -71,13 +74,25 @@ export const ThemedDialog = ({ theme, title, message, confirm, cancel, danger = 
         {message && (
           <p id="themed-dialog-message" className={`${pixel ? 'font-bonbon text-base' : 'font-mono text-sm'} mt-2`} style={{ color: 'var(--text-primary)' }}>{message}</p>
         )}
+        {hideKey && (
+          <label className={`${pixel ? 'font-bonbon' : 'font-mono text-xs'} flex items-center justify-center gap-2 mt-3 py-1 cursor-pointer`} style={{ color: 'var(--text-secondary)' }}>
+            <input
+              type="checkbox"
+              className="w-4 h-4 rounded"
+              style={{ color: 'var(--accent-primary)' }}
+              checked={dontShowAgain}
+              onChange={(e) => setDontShowAgain(e.target.checked)}
+            />
+            don’t show this again
+          </label>
+        )}
         <div className="flex gap-2 mt-4">
           {cancel && (
-            <button type="button" ref={danger ? startRef : undefined} onClick={() => onClose(false)} {...button(pixel ? '#fff' : quietFill, pixel ? 'var(--d-plum)' : 'var(--text-primary)', 'soft-hover')}>
+            <button type="button" ref={danger ? startRef : undefined} onClick={() => close(false)} {...button(pixel ? '#fff' : quietFill, pixel ? 'var(--d-plum)' : 'var(--text-primary)', 'soft-hover')}>
               {cancel}
             </button>
           )}
-          <button type="button" ref={danger ? undefined : startRef} onClick={() => onClose(true)} {...confirmStyle}>
+          <button type="button" ref={danger ? undefined : startRef} onClick={() => close(true)} {...confirmStyle}>
             {confirm}
           </button>
         </div>
