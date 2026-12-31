@@ -285,7 +285,7 @@ export function NavBar({ accent = 'var(--d-plum)', active = 'home', onTabChange,
       {showPegasus ? (
         <button
           type="button"
-          onClick={() => onTabChange?.('home', 'stardust')}
+          onClick={() => onTabChange?.('home')}
           title="back to home"
           aria-label="Go to home page"
           className="flex shrink-0 scale-[0.7] sm:scale-100 origin-left -mr-3 sm:mr-0"

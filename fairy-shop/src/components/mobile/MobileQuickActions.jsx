@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { themeEmoji } from '../../utils/themeEmoji';
 
 export const MobileQuickActions = ({
   onExport,
@@ -18,10 +19,10 @@ export const MobileQuickActions = ({
 
   const actions = [
     { id: 'export', icon: '📥', label: 'Export', onClick: onExport },
-    { id: 'save', icon: '💾', label: 'Save', onClick: onSave },
+    { id: 'save', icon: themeEmoji(theme), label: 'Save', onClick: onSave },
     fromForm
       ? { id: 'request', icon: '💐', label: 'To form', title: 'Save & return to form', onClick: onRequest }
-      : { id: 'request', icon: '💐', label: 'Request', onClick: onRequest },
+      : { id: 'request', icon: '💐', label: 'Custom', title: 'Request as a custom', onClick: onRequest },
     // Only passed while the contest is open.
     ...(onContest ? [{ id: 'contest', icon: '🏆', label: 'Contest', onClick: onContest }] : []),
     { id: 'undo', icon: '↩️', label: 'Undo', onClick: onUndo, disabled: !canUndo },
@@ -51,7 +52,7 @@ export const MobileQuickActions = ({
           disabled={action.disabled}
           whileTap={{ scale: 0.9 }}
         >
-          <span className="text-sm">{action.icon}</span>
+          <span className="text-sm" style={{ color: 'var(--accent-primary)' }}>{action.icon}</span>
           <span className="text-[8px]" style={{ color: 'var(--text-secondary)' }}>
             {action.label}
           </span>

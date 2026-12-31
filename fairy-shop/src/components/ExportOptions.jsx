@@ -39,10 +39,18 @@ const OptionButtons = ({ onExport }) => (
         {opt.label}
       </button>
     ))}
+    <button
+      className="w-full py-1.5 px-3 rounded-xl text-sm font-medium soft-hover flex items-center gap-2"
+      style={{ background: 'var(--bg-gradient-start)', color: 'var(--text-primary)' }}
+      onClick={() => onExport('file')}
+    >
+      <span aria-hidden="true" className="w-4 shrink-0 text-center leading-none">📄</span>
+      Save file (to edit later)
+    </button>
   </div>
 );
 
-// Background choices for the PNG export. `inline` renders under the desktop
+// Background choices for the PNG export, and the save file. `inline` renders under the desktop
 // Export button; `modal` is the mobile popup opened from the quick actions.
 export const ExportOptions = ({ onExport, onClose, variant = 'inline', theme }) => {
   if (variant === 'inline') return <OptionButtons onExport={onExport} />;
@@ -68,13 +76,13 @@ const ExportModal = ({ onExport, onClose, theme }) => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Export image"
-        className="w-full max-w-xs rounded-2xl p-4 shadow-2xl"
+        aria-label="Export"
+        className="themed-dialog w-full max-w-xs rounded-2xl p-4 shadow-2xl"
         style={{ backgroundColor: isDarkTheme ? 'rgba(42, 16, 53, 0.95)' : 'rgba(255, 255, 255, 0.95)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-sm font-medium mb-3 text-center" style={{ color: 'var(--text-primary)' }}>
-          Export image
+          Export
         </p>
         <OptionButtons onExport={onExport} />
         <button

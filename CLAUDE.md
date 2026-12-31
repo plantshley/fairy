@@ -30,7 +30,7 @@ The build page renders `BuildYourOwnV2` (not `BuildYourOwn` — V1 is kept aroun
 ### Theming
 [src/themes.js](fairy-shop/src/themes.js) exports a `themes` object plus an `applyTheme` helper that writes CSS custom properties to `:root`. Components consume theme values both via the `currentTheme` prop (passed down from `App`) and via the CSS variables (used by Tailwind classes / inline `var(--...)` styles). Adding a new theme requires keeping the same color/font/emoji/decorations shape so `applyTheme` doesn't leave stale variables.
 
-The accessible-fonts toggle adds a `accessible-fonts` class on `<body>` and persists to `localStorage`. Theme choice also persists to `localStorage` under the `fairy-theme` key (stored by `currentTheme.id`); `App.jsx` restores it on load, falling back to `twinkleFairyDream` if the key is missing or names an unknown theme.
+The accessible-fonts toggle adds a `accessible-fonts` class on `<body>` and persists to `localStorage`. Theme choice also persists to `localStorage` under the `fairy-theme` key (stored by `currentTheme.id`); `App.jsx` restores it on load, falling back to `DEFAULT_THEME` (top of `themes.js`) if the key is missing or names an unknown theme.
 
 ### Motion
 Looping animations are CSS classes in the Motion section of [index.css](fairy-shop/src/index.css) (`floaty`, `rise-in`, `fade-in`, `soft-hover`). They only change transform and opacity, so the browser can run them off the main thread. Don't loop with framer-motion, `background-position`, or SVG `<animate>` tags: one of those running forces every other animation back onto the main thread. Page titles fade in by letter through `TextReveal`, and `body.reduce-motion` turns all of it off.

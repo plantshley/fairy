@@ -2,7 +2,6 @@
 // canvas, waits while the page changes, then uncovers it.
 import { PEGASUS_GRID } from './pegasusGrid';
 
-const TAB_COLORS = ['#ff5aaf', '#ffe85c', '#5ce0f0', '#b890e8', '#ff4dff'];
 const RAINBOW = ['#ff5aaf', '#ff9ec5', '#ffe85c', '#a8f0c0', '#5ce0f0', '#b890e8', '#ff85c8'];
 const PEGASUS_COLORS = { B: '#fff8fc', M: '#ff5aaf', W: '#b0f0fa', w: '#5ce0f0', H: '#5a1f6b', G: '#ffe85c', E: '#5a1f6b', C: '#ff5aaf' };
 const OUTLINE = '#5a1f6b';
@@ -12,34 +11,6 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 const noise = (a, b) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return v - Math.floor(v);
-};
-
-// Little squares in the nav tabs' colors that spread out from where the click was.
-const blocks = (width, height, [fromX, fromY]) => {
-  const size = width > 700 ? 20 : 13;
-  const far = Math.max(...[[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => Math.hypot(x - fromX, y - fromY)));
-  const cells = [];
-  for (let y = 0; y * size < height; y++) {
-    for (let x = 0; x * size < width; x++) {
-      cells.push({
-        x: x * size,
-        y: y * size,
-        start: (Math.hypot((x + 0.5) * size - fromX, (y + 0.5) * size - fromY) / far) * 0.68 + noise(x, y) * 0.14,
-        color: TAB_COLORS[Math.floor(noise(x + 7, y + 3) * TAB_COLORS.length)],
-      });
-    }
-  }
-  return (g, cover, open) => {
-    for (const { x, y, start, color } of cells) {
-      // Each square grows in three steps, then shrinks in three steps.
-      const grown = (t) => Math.ceil(clamp((t - start) / 0.18) * 3) / 3;
-      const side = Math.ceil(size * (open ? 1 - grown(open) : grown(cover)));
-      if (!side) continue;
-      const inset = Math.floor((size - side) / 2);
-      g.fillStyle = color;
-      g.fillRect(x + inset, y + inset, side, side);
-    }
-  };
 };
 
 // How far a heart reaches from its center in one direction, where 1 is its rough radius.
@@ -132,7 +103,7 @@ const stardust = (width, height) => {
   const outline = Math.ceil(px / 2);
 
   return (g, cover, open, ms) => {
-    const step = Math.floor(ms / 100) % 2;
+    const step = Math.floor(ms / 125) % 2;
     const lead = snap(cover * far);
     const tail = open ? snap(open * far) : -Infinity;
     for (let i = 0; i < stripes; i++) {
@@ -174,17 +145,16 @@ const LONGEST_SETTLE = 1000;
 
 // Milliseconds to hide the old page, to stay closed (at least), and to show the new one.
 const EFFECTS = {
-  blocks: { paint: blocks, times: [600, 80, 600] },
   heart: { paint: heart, times: [720, 180, 720] },
-  stardust: { paint: stardust, times: [1120, 60, 860] },
+  stardust: { paint: stardust, times: [1550, 80, 1200] },
 };
 
 /**
  * Plays an effect over the whole window. Once the page is hidden it calls
- * whileHidden, and it stays closed until that finishes. `from` is where blocks
- * spread from. Resolves when the canvas is gone.
+ * whileHidden, and it stays closed until that finishes. Resolves when the canvas
+ * is gone.
  */
-export const playPageCover = (effect, from, whileHidden) => new Promise((resolve) => {
+export const playPageCover = (effect, whileHidden) => new Promise((resolve) => {
   const canvas = document.createElement('canvas');
   const width = canvas.width = window.innerWidth;
   const height = canvas.height = window.innerHeight;
@@ -194,7 +164,7 @@ export const playPageCover = (effect, from, whileHidden) => new Promise((resolve
 
   const g = canvas.getContext('2d');
   const { paint, times: [hide, stay, show] } = EFFECTS[effect];
-  const draw = paint(width, height, from);
+  const draw = paint(width, height);
   let last = null;
   let ms = 0;
   let hiddenAt = null;

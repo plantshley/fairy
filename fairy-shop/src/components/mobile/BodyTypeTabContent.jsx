@@ -8,9 +8,11 @@ export const BodyTypeTabContent = ({
   onBodySelect,
   onSizeChange,
   onHistorySave,
+  onUpload,
   theme,
 }) => {
   const isDarkTheme = theme?.id === 'midnightVelvetMeadow';
+  const buttonColor = isDarkTheme ? 'rgba(42, 16, 53, 0.8)' : 'rgba(255, 255, 255, 0.8)';
 
   return (
     <div className="space-y-4">
@@ -42,15 +44,15 @@ export const BodyTypeTabContent = ({
       </div>
 
       {/* Body Type Grid */}
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1">
+      <div className="grid grid-cols-6 sm:grid-cols-4 md:grid-cols-5 gap-1">
         {bodyTypes.map((body) => (
           <button
             key={body.id}
             className={`p-1 rounded-lg transition-all shadow-md flex items-center justify-center ${
-              // The last row has room for three at 4 across, and one at 5 across.
+              // The wide one shares its row with the upload button, except at 5 across.
               body.wide
-                ? 'col-span-full sm:col-span-3 md:col-span-1 gap-2 md:gap-0 md:flex-col md:aspect-square'
-                : 'flex-col aspect-square'
+                ? 'col-span-3 sm:col-span-2 md:col-span-1 gap-2 md:gap-0 md:flex-col md:aspect-square'
+                : 'col-span-2 sm:col-span-1 flex-col aspect-square'
             } ${
               selectedBody?.id === body.id
                 ? body.wide ? 'ring-2 ring-inset' : 'ring-2 ring-offset-1 scale-105'
@@ -61,9 +63,7 @@ export const BodyTypeTabContent = ({
               '--tw-ring-offset-color': isDarkTheme
                 ? 'rgba(42, 16, 53, 1)'
                 : 'rgba(255, 255, 255, 1)',
-              backgroundColor: isDarkTheme
-                ? 'rgba(42, 16, 53, 0.8)'
-                : 'rgba(255, 255, 255, 0.8)',
+              backgroundColor: buttonColor,
             }}
             onClick={() => onBodySelect(body)}
           >
@@ -76,6 +76,17 @@ export const BodyTypeTabContent = ({
             </div>
           </button>
         ))}
+        <button
+          type="button"
+          className="col-span-3 sm:col-span-1 md:col-span-full p-1 md:py-2 rounded-lg transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
+          style={{ backgroundColor: buttonColor }}
+          onClick={onUpload}
+        >
+          <span className="text-2xl sm:text-3xl" aria-hidden="true">📂</span>
+          <span className="text-[10px] sm:text-xs md:text-sm font-semibold leading-tight text-center" style={{ color: 'var(--text-primary)' }}>
+            Upload save file
+          </span>
+        </button>
       </div>
     </div>
   );

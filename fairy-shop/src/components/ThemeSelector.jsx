@@ -6,8 +6,8 @@ import { trackEvent } from '../utils/analytics';
 import { HoverSparkles } from './HoverSparkles';
 import './pixel/pixelCanvas';
 
-// How long the "choose your theme" bubble stays up after the site loads. The
-// timer runs once per page load, so switching tabs does not bring it back.
+// How long the "choose your theme" bubble stays up once it's on the screen. It
+// shows once per page load, and again when someone leaves the pixel theme.
 const BUBBLE_DURATION_MS = 8000;
 
 // Pet / feed / play button colors from the pixel home.
@@ -72,10 +72,29 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [showBubble, setShowBubble] = useState(true);
 
+  const pixel = currentTheme?.layout === 'pixel';
+  const [wasPixel, setWasPixel] = useState(pixel);
+  if (wasPixel !== pixel) {
+    setWasPixel(pixel);
+    if (wasPixel) setShowBubble(true);
+  }
+
+  // On the build page the creature sits top-left at every size, smaller so it
+  // clears the control panel. Under the pixel theme the build page's NavBar
+  // drops its pegasus to leave this corner free. There's no room for the bubble.
+  const onBuild = activeTab === 'build';
+
+  // On the pixel home page the in-page theme picker handles theme switching, so
+  // the floating creature + speech bubble are hidden there. It stays on the other
+  // pixel pages as the escape hatch back to the standard themes.
+  const hideCreature = pixel && activeTab === 'home';
+
+  const bubbleVisible = showBubble && !onBuild && !hideCreature;
   useEffect(() => {
+    if (!bubbleVisible) return;
     const id = setTimeout(() => setShowBubble(false), BUBBLE_DURATION_MS);
     return () => clearTimeout(id);
-  }, []);
+  }, [bubbleVisible]);
 
   // Preload all creature images on mount
   useEffect(() => {
@@ -116,16 +135,6 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
     }
   };
 
-  // On the pixel home page the in-page theme picker handles theme switching, so
-  // the floating creature + speech bubble are hidden there. It stays on the other
-  // pixel pages as the escape hatch back to the standard themes.
-  const hideCreature = currentTheme?.layout === 'pixel' && activeTab === 'home';
-
-  // On the build page the creature sits top-left at every size, smaller so it
-  // clears the control panel. Under the pixel theme the build page's NavBar
-  // drops its pegasus to leave this corner free.
-  const onBuild = activeTab === 'build';
-
   return (
     <>
       {/* Corner creature button with speech bubble */}
@@ -138,7 +147,7 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
         {/* Speech bubble - every tab except build, fades out after BUBBLE_DURATION_MS
             or as soon as the theme picker is opened */}
         <AnimatePresence>
-        {showBubble && activeTab !== 'build' && (
+        {bubbleVisible && (
           <motion.div
             key="theme-bubble"
             initial={{ opacity: 0 }}

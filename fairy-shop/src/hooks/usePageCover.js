@@ -11,18 +11,17 @@ const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve
  *   shown: the location to render. It lags behind the real one until the cover closes.
  *   changes: goes up by one for each page that changed behind a cover.
  *   onPageReady: call it when the new page has mounted.
- *   playNext(effect): plays that effect, even if the page doesn't change.
+ *   replay(): plays the current page's transition without leaving it.
  */
 export const usePageCover = ({ enabled, loadPage }) => {
   const location = useLocation();
   const [shown, setShown] = useState(location);
   const [changes, setChanges] = useState(0);
-  const [wanted, setWanted] = useState(null);
+  const [replaying, setReplaying] = useState(false);
   const [runs, setRuns] = useState(0);
   const busyRef = useRef(false);
   const latestRef = useRef(null);
   const readyRef = useRef(null);
-  const clickRef = useRef({ time: -Infinity });
 
   if (shown !== location && (!enabled || shown.pathname === location.pathname)) setShown(location);
 
@@ -30,28 +29,13 @@ export const usePageCover = ({ enabled, loadPage }) => {
     latestRef.current = { path: location.pathname, location, shown: shown.pathname };
   });
 
-  // Where the last click was, or the middle of the button if a key pressed it.
-  useEffect(() => {
-    const onClick = (e) => {
-      const box = e.detail ? null : e.target.getBoundingClientRect?.();
-      clickRef.current = {
-        time: performance.now(),
-        at: box ? [box.x + box.width / 2, box.y + box.height / 2] : [e.clientX, e.clientY],
-      };
-    };
-    window.addEventListener('click', onClick, true);
-    return () => window.removeEventListener('click', onClick, true);
-  }, []);
-
   useEffect(() => {
     const target = location.pathname;
-    if (!enabled || busyRef.current || (target === shown.pathname && !wanted)) return;
+    if (!enabled || busyRef.current || (target === shown.pathname && !replaying)) return;
     busyRef.current = true;
     loadPage(target).catch(() => {}); // Starts the download while the page is being covered.
 
-    const { time, at } = clickRef.current;
-    const from = performance.now() - time < 500 ? at : [window.innerWidth / 2, window.innerHeight / 2];
-    playPageCover(wanted ?? (target === '/build' ? 'heart' : 'blocks'), from, async () => {
+    playPageCover(target === '/' ? 'stardust' : 'heart', async () => {
       // The visitor may have gone somewhere else in the meantime, such as back.
       const tooLong = new Promise((resolve) => { setTimeout(resolve, LONGEST_WAIT); });
       const loading = loadPage(latestRef.current.path).then(() => true, () => false);
@@ -73,15 +57,15 @@ export const usePageCover = ({ enabled, loadPage }) => {
       await nextFrame();
     }).then(() => {
       busyRef.current = false;
-      setWanted((now) => (now === wanted ? null : now));
+      setReplaying(false);
       setRuns((n) => n + 1); // Checks for a page change that came in during this one.
     });
-  }, [enabled, location, shown, wanted, runs, loadPage]);
+  }, [enabled, location, shown, replaying, runs, loadPage]);
 
   const onPageReady = useCallback(() => readyRef.current?.(), []);
-  const playNext = useCallback((effect) => {
-    if (enabled) setWanted(effect);
+  const replay = useCallback(() => {
+    if (enabled) setReplaying(true);
   }, [enabled]);
 
-  return { shown, changes, onPageReady, playNext };
+  return { shown, changes, onPageReady, replay };
 };

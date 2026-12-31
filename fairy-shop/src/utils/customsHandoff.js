@@ -96,6 +96,20 @@ export const takePendingDesign = () => {
   return { design, targetId };
 };
 
+// Saves of the same design can differ in their time and undo steps.
+const artOf = (text) => {
+  const { selectedBody, placedObjects, lines, bodySizeMultiplier } = JSON.parse(text);
+  return JSON.stringify([selectedBody, placedObjects, lines, bodySizeMultiplier]);
+};
+const sameDesign = (one, other) => {
+  if (!one || !other) return false;
+  try {
+    return one === other || artOf(one) === artOf(other);
+  } catch {
+    return false;
+  }
+};
+
 // The design saved on the Build page, and the one attached to this creature.
 const designsFor = (creatureId) => {
   const current = localStorage.getItem(BUILDER_KEY);
@@ -103,7 +117,7 @@ const designsFor = (creatureId) => {
     current,
     wanted: images.find((image) => image.kind === 'design' && image.creatureId === creatureId)?.builderState,
     // Safe to swap out: it can be reopened from the creature it's attached to.
-    attached: images.some((image) => image.builderState === current),
+    attached: images.some((image) => sameDesign(image.builderState, current)),
   };
 };
 
@@ -111,7 +125,7 @@ const designsFor = (creatureId) => {
 export const wouldReplaceDesign = (creatureId) => {
   try {
     const { current, wanted, attached } = designsFor(creatureId);
-    return !!wanted && !!current && current !== wanted && !attached;
+    return !!wanted && !!current && !sameDesign(current, wanted) && !attached;
   } catch {
     return false;
   }
@@ -124,7 +138,7 @@ export const wouldReplaceDesign = (creatureId) => {
 export const prepareBuilder = (creatureId) => {
   try {
     const { current, wanted, attached } = designsFor(creatureId);
-    if (wanted && current !== wanted) {
+    if (wanted && !sameDesign(current, wanted)) {
       localStorage.setItem(BUILDER_KEY, wanted);
     } else if (!wanted && attached) {
       localStorage.removeItem(BUILDER_KEY);

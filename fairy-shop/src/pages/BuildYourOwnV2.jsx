@@ -42,6 +42,9 @@ import { IMAGE_MAX_EDGE, bodyShapeForBuilderId } from '../customsConfig';
 import { fetchOpenContest, lastKnownContest } from '../utils/customsApi';
 import { designSignature } from '../utils/designSignature';
 import { resizeDesign } from '../utils/resizeDesign';
+import { themeEmoji } from '../utils/themeEmoji';
+import { forgetDesign, loadDesign, setAsideDesign, storeDesign } from '../utils/designStorage';
+import { designFromFile, designToFile } from '../utils/designFile';
 import { cameFromForm, savedBuilderState, setPendingDesign } from '../utils/customsHandoff';
 import { canvasToBlob } from '../utils/shrinkImage';
 
@@ -856,6 +859,21 @@ const CanvasButton = ({ id, x = 0, y = 0, width, height, fill, cornerRadius, tin
   );
 };
 
+// One of the buttons at the bottom of the panel.
+const ActionButton = ({ swapped = false, className = '', children, ...props }) => (
+  <button
+    type="button"
+    className={`py-2 px-3 rounded-xl font-medium text-glow ${className}`}
+    style={{
+      background: `linear-gradient(135deg, var(--accent-${swapped ? 'secondary' : 'primary'}), var(--accent-${swapped ? 'primary' : 'secondary'}))`,
+      color: 'white',
+    }}
+    {...props}
+  >
+    <GlowText>{children}</GlowText>
+  </button>
+);
+
 const MAX_BRUSH_SIZE = 20;
 const SLIDER_REACH = 12; // How far around the slider a press still counts.
 
@@ -934,6 +952,7 @@ const BrushSlider = ({ y, width, size, color, canDrag, onChange }) => {
 
 // The pickers show this many recent colors, filled out with the default ones.
 const RECENT_COLORS_SHOWN = 14;
+const NO_ROOM = 'your browser doesn’t have room for it, or blocks saving. to keep your design, choose export, then save file.';
 const DEFAULT_RECENT_COLORS = ['#ffffff', '#000000', '#ff69b4', '#c5a3ff', '#89cff0', '#98fb98', '#ffb347'];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -951,6 +970,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
   // The canvas size that parts and drawings are positioned for.
   const designSizeRef = useRef(null);
+  // Goes up when the design changes on its own, such as when it loads or the window
+  // is resized. Those changes don't need autosaving.
+  const [settledCount, setSettledCount] = useState(0);
   const [selectedBody, setSelectedBody] = useState(null);
   const [placedObjects, setPlacedObjects] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -1106,9 +1128,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   // Load saved state from localStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('fairyBuilderState');
+      const saved = loadDesign();
       if (saved) {
-        const state = convertDesign(JSON.parse(saved));
+        const state = convertDesign(saved);
+        setSettledCount(n => n + 1);
         if (state.selectedBody) setSelectedBody(state.selectedBody);
         if (state.placedObjects) setPlacedObjects(state.placedObjects);
         if (state.lines) setLines(state.lines);
@@ -1132,6 +1155,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       }
     } catch (e) {
       console.error('Failed to load saved state:', e);
+      setAsideDesign(); // Autosave would replace it.
     }
   }, []);
 
@@ -1161,36 +1185,68 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (!freeDrawMode) currentDrawGroupRef.current = null;
   }, [freeDrawMode]);
 
-  // Save state to localStorage. Returns whether it worked.
+  const currentDesign = () => ({
+    version: DESIGN_VERSION,
+    selectedBody,
+    placedObjects,
+    lines,
+    bodySizeMultiplier,
+    stageSize,
+    currentColor,
+    drawingColor,
+    brushSize,
+    recentColors,
+    history,
+    redoHistory,
+    timestamp: Date.now(),
+  });
+
+  const unsavedRef = useRef(false);
+  // Save the design in this browser. Returns whether it worked.
   const persistDesign = () => {
-    try {
-      const state = {
-        version: DESIGN_VERSION,
-        selectedBody,
-        placedObjects,
-        lines,
-        bodySizeMultiplier,
-        stageSize,
-        currentColor,
-        drawingColor,
-        brushSize,
-        recentColors,
-        // Cap persisted history so a long session doesn't overflow localStorage.
-        history: history.slice(-50),
-        redoHistory: redoHistory.slice(-50),
-        timestamp: Date.now(),
-      };
-      localStorage.setItem('fairyBuilderState', JSON.stringify(state));
-      return true;
-    } catch (e) {
-      console.error('Failed to save state:', e);
-      return false;
-    }
+    const saved = storeDesign(currentDesign());
+    if (saved) unsavedRef.current = false;
+    return saved;
   };
+
+  // Autosave: a second after the last change, and when they leave the page.
+  const autosaveRef = useRef(null);
+  const persistRef = useRef(null); // The newest persistDesign, for after a wait.
+  const autosaveFailedRef = useRef(false);
+  useEffect(() => {
+    persistRef.current = persistDesign;
+    autosaveRef.current = () => {
+      if (!unsavedRef.current) return;
+      const failed = !persistDesign();
+      if (failed && !autosaveFailedRef.current) tell({ title: 'couldn’t autosave', message: NO_ROOM });
+      autosaveFailedRef.current = failed;
+    };
+  });
+  const seenDesignRef = useRef(null);
+  useEffect(() => {
+    const seen = seenDesignRef.current;
+    const now = { settledCount, pieces: [selectedBody, placedObjects, lines, bodySizeMultiplier] };
+    seenDesignRef.current = now;
+    if (seen?.settledCount === settledCount && now.pieces.some((piece, i) => piece !== seen.pieces[i])) unsavedRef.current = true;
+    if (!unsavedRef.current) return;
+    const timer = setTimeout(() => autosaveRef.current(), 1000);
+    return () => clearTimeout(timer);
+  }, [settledCount, selectedBody, placedObjects, lines, bodySizeMultiplier]);
+  useEffect(() => {
+    const saveNow = () => autosaveRef.current();
+    const onHide = () => { if (document.hidden) saveNow(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', saveNow);
+      saveNow();
+    };
+  }, []);
 
   const handleSaveDesign = () => {
     if (!persistDesign()) {
-      tell({ title: 'couldn’t save your design', message: 'please try again.' });
+      tell({ title: 'couldn’t save your design', message: NO_ROOM });
       return;
     }
 
@@ -1234,6 +1290,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           setLines(resizeLines);
           setHistory(resizeHistory);
           setRedoHistory(resizeHistory);
+          setSettledCount(n => n + 1);
         }
         designSizeRef.current = size;
         setStageSize(size);
@@ -2348,6 +2405,8 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     mouseDownPos.current = null;
   };
 
+  const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
+
   const handleClear = async () => {
     if (!await ask({
       title: 'clear everything?',
@@ -2371,8 +2430,10 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setRedoHistory([]);
     setRecentColors(DEFAULT_RECENT_COLORS);
     // Also clear saved state
+    unsavedRef.current = false;
+    setSettledCount(n => n + 1);
     try {
-      localStorage.removeItem('fairyBuilderState');
+      forgetDesign();
     } catch (e) {
       console.error('Failed to clear saved state:', e);
     }
@@ -2487,8 +2548,22 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     return output;
   };
 
+  const download = (href, name) => {
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = href;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // background: 'transparent' | 'white' | 'black', or 'file' for a save file.
   const handleExport = (background = 'transparent') => {
     setExportMenuOpen(false);
+    if (isEmpty) {
+      tell({ title: 'your canvas is empty', message: 'add something to your creature first.' });
+      return;
+    }
 
     // Track export event
     trackEvent('creature_exported', {
@@ -2498,19 +2573,54 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       background,
     });
 
+    if (background === 'file') {
+      const url = URL.createObjectURL(designToFile(currentDesign()));
+      download(url, 'my-creature.json');
+      setTimeout(() => URL.revokeObjectURL(url), 60000); // Some browsers read it a little later.
+      return;
+    }
+
     const output = renderCreatureCanvas(background);
     if (!output) return;
-    const uri = output.toDataURL('image/png'); // PNG for lossless quality
-
-    const link = document.createElement('a');
-    link.download = background === 'transparent' ? 'my-creature.png' : `my-creature-${background}.png`;
-    link.href = uri;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // PNG for lossless quality
+    download(output.toDataURL('image/png'), background === 'transparent' ? 'my-creature.png' : `my-creature-${background}.png`);
   };
 
-  const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
+  const fileInputRef = useRef(null);
+  const handleUpload = () => fileInputRef.current.click();
+  const handleFile = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // So the same file can be picked again.
+    if (!file) return;
+    let design;
+    try {
+      design = designFromFile(await file.text());
+    } catch {
+      const picture = file.type.startsWith('image/');
+      tell({
+        title: 'couldn’t open that file',
+        message: `${picture ? 'pictures can’t be edited.' : 'it isn’t a creature save file.'} to make one, choose export, then save file.`,
+      });
+      return;
+    }
+    openDesignRef.current(design);
+  };
+  // The canvas can change while the file is being read, so this uses the newest one.
+  const openDesignRef = useRef(null);
+  useEffect(() => {
+    openDesignRef.current = (design) => {
+      const { resizeObjects, resizeLines } = resizeDesign(design.stageSize, stageSize);
+      saveToHistory();
+      setSelectedBody(design.selectedBody);
+      setPlacedObjects(resizeObjects(design.placedObjects));
+      setLines(resizeLines(design.lines));
+      setBodySizeMultiplier(design.bodySizeMultiplier);
+      setSelectedId(null);
+      setFreeDrawMode(false);
+      setExportMenuOpen(false);
+      trackEvent('creature_uploaded', { object_count: design.placedObjects.length, has_drawing: design.lines.length > 0 });
+    };
+  });
 
   // { blob, canvas } of the creature for sending, or null (after telling the
   // user why). Ignores extra clicks: each would open its own dialog later.
@@ -2575,7 +2685,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     const captured = await captureCreature('white', 'request');
     if (!captured) return;
     // Leaving this page clears the canvas, so save the design first.
-    const saved = persistDesign();
+    const saved = persistRef.current();
     if (!saved && !await ask({
       title: 'couldn’t save your design',
       message: 'you won’t be able to edit it after you leave this page. continue anyway?',
@@ -2608,6 +2718,9 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     if (contestDesign) URL.revokeObjectURL(contestDesign.url);
     setContestDesign(null);
   };
+
+  let requestLabel = fromForm ? '💐 save & return to form' : '💐 request as a custom';
+  if (capturing === 'request') requestLabel = '💐 getting your creature ready…';
 
   // The draw tools span the draw button above them, which is wider in the pixel theme
   // because its font is.
@@ -3148,50 +3261,19 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
           </div>
 
           {/* Actions */}
-          <div className="space-y-2">
-            <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
-                color: 'white',
-              }}
-              onClick={() => setExportMenuOpen(open => !open)}
-              aria-expanded={exportMenuOpen}
-            >
-              <GlowText>💾 Export Image</GlowText>
-            </button>
-            {exportMenuOpen && !isMobileLayout && <ExportOptions onExport={handleExport} />}
-            <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
-                color: 'white',
-              }}
-              onClick={handleRequestCreature}
-              aria-disabled={!!capturing}
-            >
-              <GlowText>{capturing === 'request' ? '💐 Getting your creature ready…' : fromForm ? '💐 Save & return to form' : '💐 Request this creature'}</GlowText>
-            </button>
-            <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-secondary), var(--accent-primary))',
-                color: 'white',
-              }}
-              onClick={handleSaveDesign}
-            >
-              <GlowText>✨ Save & Continue</GlowText>
-            </button>
-            <button
-              className="w-full py-2 px-4 rounded-xl font-medium text-left text-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
-                color: 'white',
-              }}
-              onClick={handleClear}
-            >
-              <GlowText>🗑️ Clear All</GlowText>
-            </button>
+          <div className="grid grid-cols-2 gap-2">
+            <ActionButton onClick={() => setExportMenuOpen(open => !open)} aria-expanded={exportMenuOpen}>📥 export</ActionButton>
+            <ActionButton onClick={handleUpload} title="open a save file">📂 upload</ActionButton>
+            {exportMenuOpen && !isMobileLayout && (
+              <div className="col-span-full">
+                <ExportOptions onExport={handleExport} />
+              </div>
+            )}
+            <ActionButton swapped onClick={handleSaveDesign}>{`${themeEmoji(currentTheme)} save`}</ActionButton>
+            <ActionButton swapped onClick={handleClear}>🗑️ clear</ActionButton>
+            <ActionButton className="col-span-full" onClick={handleRequestCreature} aria-disabled={!!capturing}>
+              {requestLabel}
+            </ActionButton>
           </div>
         </motion.div>
         )}
@@ -3673,6 +3755,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
                   onBodySelect={handleBodySelect}
                   onSizeChange={setBodySizeMultiplier}
                   onHistorySave={saveToHistory}
+                  onUpload={handleUpload}
                   theme={currentTheme}
                 />
               )}
@@ -3742,6 +3825,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       )}
 
       {contestDesign && <ContestEntryModal design={contestDesign} theme={currentTheme} onClose={closeContest} />}
+      <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" aria-label="save file" onChange={handleFile} />
       {dialog}
     </motion.div>
   );

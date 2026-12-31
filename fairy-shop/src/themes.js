@@ -1,5 +1,9 @@
 import { getAssetPath } from './utils/assetPath';
 
+// The theme people see until they pick one. To change it, use any id from the list
+// below, such as 'twinkleFairyDream'.
+export const DEFAULT_THEME = 'pixelPegasusOasis';
+
 export const themes = {
   twinkleFairyDream: {
     id: 'twinkleFairyDream',

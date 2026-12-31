@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AnimatedBackground } from './components/AnimatedBackground';
@@ -11,7 +11,7 @@ import { ThemeCursor } from './components/ThemeCursor';
 import BackgroundMusic from './components/BackgroundMusic';
 import { Home } from './pages/Home';
 import { PixelHome } from './pages/pixel/PixelHome';
-import { themes, applyTheme } from './themes';
+import { themes, applyTheme, DEFAULT_THEME } from './themes';
 import { trackPageView, trackTiming } from './utils/analytics';
 import { useAccessibilitySettings } from './hooks/useAccessibilitySettings';
 import { usePageCover } from './hooks/usePageCover';
@@ -54,15 +54,20 @@ const PageReady = ({ onReady }) => {
 function App() {
   const navigate = useNavigate();
   const [currentTheme, setCurrentTheme] = useState(() => {
-    const savedId = localStorage.getItem('fairy-theme');
-    return (savedId && themes[savedId]) || themes.twinkleFairyDream;
+    let savedId = null;
+    try {
+      savedId = localStorage.getItem('fairy-theme');
+    } catch {
+      // Storage is blocked.
+    }
+    return themes[savedId] || themes[DEFAULT_THEME];
   });
   const a11y = useAccessibilitySettings();
   // Alternate-skin themes render their own in-page nav + background, so the
   // standard left rail and AnimatedBackground are suppressed. CursorSparkles is
   // kept on pixel pages. See src/themes.js (layout flag) and src/styles/pixel.css.
   const pixel = currentTheme.layout === 'pixel';
-  const { shown: location, changes, onPageReady, playNext } = usePageCover({
+  const { shown: location, changes, onPageReady, replay } = usePageCover({
     enabled: pixel && !a11y.reduceMotion,
     loadPage: loadPixelPage,
   });
@@ -80,10 +85,10 @@ function App() {
   // The customs form has no tab of its own; it opens from Links.
   const navTab = activeTab === 'customs' ? 'links' : activeTab;
 
-  // Navigation function that updates the URL. The pixel theme can ask for a
-  // particular transition.
-  const setActiveTab = (tab, effect) => {
-    if (effect) playNext(effect);
+  // Navigation function that updates the URL. In the pixel theme, going home plays
+  // its transition even from the home page.
+  const setActiveTab = (tab) => {
+    if (tab === 'home' && activeTab === 'home') replay();
     const tabToPath = {
       'home': '/',
       'shop': '/shop',
@@ -100,10 +105,19 @@ function App() {
   const pageStartRef = useRef(null);
   const previousTabRef = useRef(null);
 
-  useEffect(() => {
-    applyTheme(currentTheme);
-    localStorage.setItem('fairy-theme', currentTheme.id);
-  }, [currentTheme]);
+  // Before the first paint, so the page doesn't flash in another theme's colors.
+  useLayoutEffect(() => { applyTheme(currentTheme); }, [currentTheme]);
+
+  // Only a theme that someone picked is stored, so everyone else gets DEFAULT_THEME
+  // even if it changes later.
+  const chooseTheme = (theme) => {
+    setCurrentTheme(theme);
+    try {
+      localStorage.setItem('fairy-theme', theme.id);
+    } catch {
+      // Storage is blocked, so the choice lasts until they leave.
+    }
+  };
 
   // Track session start time on mount
   useEffect(() => {
@@ -176,7 +190,7 @@ function App() {
         <AnimatePresence key={changes} mode="wait" initial={changes === 0}>
           <Suspense key={location.pathname} fallback={null}>
           <Routes location={location}>
-            <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={setCurrentTheme} /> : <Home currentTheme={currentTheme} />} />
+            <Route path="/" element={pixel ? <PixelHome {...pixelPageProps} onThemeChange={chooseTheme} /> : <Home currentTheme={currentTheme} />} />
             <Route path="/shop" element={pixel ? <PixelShop {...pixelPageProps} /> : <Shop currentTheme={currentTheme} />} />
             <Route path="/links" element={pixel ? <PixelLinks {...pixelPageProps} /> : <Links currentTheme={currentTheme} />} />
             <Route path="/customs" element={pixel ? <PixelCustoms {...pixelPageProps} /> : <Customs currentTheme={currentTheme} onTabChange={setActiveTab} />} />
@@ -190,7 +204,7 @@ function App() {
 
       <ThemeSelector
         currentTheme={currentTheme}
-        onThemeChange={setCurrentTheme}
+        onThemeChange={chooseTheme}
         activeTab={activeTab}
       />
 
