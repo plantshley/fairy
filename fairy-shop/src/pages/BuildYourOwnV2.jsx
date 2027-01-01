@@ -874,6 +874,10 @@ const ActionButton = ({ swapped = false, className = '', children, ...props }) =
   </button>
 );
 
+// Whether a key was pressed in a dialog, color picker, or text box, where people type
+// and press buttons. The canvas's shortcuts don't work there.
+const isTyping = (e) => !!e.target.closest?.('[role="dialog"], .pcr-app, input[type="text"]');
+
 const MAX_BRUSH_SIZE = 20;
 const SLIDER_REACH = 12; // How far around the slider a press still counts.
 
@@ -1391,13 +1395,35 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setSelectedId(null);
   };
 
+  // Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z redoes. On a Mac, Cmd works too.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      // Text boxes have their own undo.
+      if (isTyping(e) || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      // Not in the middle of drawing, moving, or resizing something.
+      if (isDrawing || dragRef.current || transformerRef.current?.isTransforming()) return;
+      if (key === 'y' || e.shiftKey) handleRedo();
+      else handleUndo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const handleBodySelect = (body) => {
+    const color = body.color || '#ffffff';
+    // Choosing the same body again only does something if it was recolored.
+    if (body.id === selectedBody?.id && color === selectedBody.color && body.outlineColor === selectedBody.outlineColor) return;
     setHistory(prev => [...prev, {
       placedObjects: placedObjects,
       lines: lines,
       selectedBody: selectedBody ? { ...selectedBody } : null,
     }]);
-    setSelectedBody({ ...body, color: body.color || '#ffffff' });
+    setRedoHistory([]);
+    setSelectedBody({ ...body, color });
     // Strokes stuck to the old body would be clipped to the new silhouette.
     if (body.id !== selectedBody?.id) {
       setLines(prev => (prev.some(l => l.attachedTo === 'body') ? prev.filter(l => l.attachedTo !== 'body') : prev));
@@ -1422,6 +1448,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       lines: lines,
       selectedBody: selectedBody ? { ...selectedBody } : null,
     }]);
+    setRedoHistory([]);
 
     // Calculate responsive initial size
     const screenSize = Math.min(stageSize.width, stageSize.height);
@@ -1674,20 +1701,17 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setStagePosition(newPos);
   };
 
-  // Handle spacebar for panning
+  // Space pans the canvas.
   useEffect(() => {
-    // Space pans the canvas, except in a dialog, color picker, or text box, where people type and press buttons.
-    const inDialog = (e) => !!e.target.closest?.('[role="dialog"], .pcr-app, input[type="text"]');
-
     const handleKeyDown = (e) => {
-      if (e.code === 'Space' && !e.repeat && !inDialog(e)) {
+      if (e.code === 'Space' && !e.repeat && !isTyping(e)) {
         e.preventDefault();
         setSpacePressed(true);
       }
     };
 
     const handleKeyUp = (e) => {
-      if (e.code === 'Space' && !inDialog(e)) {
+      if (e.code === 'Space' && !isTyping(e)) {
         e.preventDefault();
         setSpacePressed(false);
         setIsPanning(false);
@@ -2376,18 +2400,11 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     setDrawHint({ x: Math.max(halfWidth, Math.min(x, panel.width - halfWidth)), y, below: y < 150 });
   };
 
-  const handleMouseUp = (e) => {
-    // Prevent default touch behavior to avoid scrolling
-    if (e.evt && e.evt.type && e.evt.type.startsWith('touch')) {
-      e.evt.preventDefault();
-    }
-
+  const finishStroke = () => {
     // Clear any pending draw timeout
     if (mouseDownPos.current && mouseDownPos.current.touchTimeout) {
       clearTimeout(mouseDownPos.current.touchTimeout);
     }
-
-    if (freeDrawMode) checkForSelectAttempt(e.target.getStage());
 
     // Smooth the completed stroke (every line it spans) if we were drawing
     if (isDrawing) {
@@ -2410,11 +2427,33 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
     activeStrokeRef.current = null;
 
     setIsDrawing(false);
+  };
 
+  const handleMouseUp = (e) => {
+    // Prevent default touch behavior to avoid scrolling
+    if (e.evt && e.evt.type && e.evt.type.startsWith('touch')) {
+      e.evt.preventDefault();
+    }
+
+    if (freeDrawMode) checkForSelectAttempt(e.target.getStage());
+    finishStroke();
     if (!freeDrawMode) endPress(e);
 
     mouseDownPos.current = null;
   };
+
+  // The canvas doesn't hear about a mouse button released outside it.
+  useEffect(() => {
+    const onRelease = (e) => {
+      if (stageRef.current?.container().contains(e.target)) return;
+      if (isPanning) setIsPanning(false);
+      if (!freeDrawMode || !mouseDownPos.current) return;
+      finishStroke();
+      mouseDownPos.current = null;
+    };
+    window.addEventListener('mouseup', onRelease);
+    return () => window.removeEventListener('mouseup', onRelease);
+  });
 
   const isEmpty = !selectedBody && placedObjects.length === 0 && lines.length === 0;
 
@@ -2591,11 +2630,14 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
       download(url, `${fileName}.json`);
       setTimeout(() => URL.revokeObjectURL(url), 60000); // Some browsers read it a little later.
       tell({
-        title: 'save file ready!',
+        title: 'file saved',
         message: (
           <>
-            it’s called <span className="keep-case break-words">{fileName}.json</span>. to edit it again on any device,{' '}
-            {isMobileLayout ? 'open the body tab and tap upload save file' : 'click upload on this page'}, then choose the file.
+            to edit it again on any device, {isMobileLayout ? 'open the body tab and tap upload save file' : 'click upload on this page'},
+            then choose the file:
+            <span className="keep-case block mt-1 break-words">
+              ✧ <span style={{ color: 'var(--text-highlight)' }}>{fileName}.json</span> ✧
+            </span>
           </>
         ),
         confirm: 'got it',
@@ -2614,7 +2656,7 @@ export const BuildYourOwnV2 = ({ currentTheme, activeTab = 'build', onTabChange,
   const handleUpload = async () => {
     if (await ask({
       title: 'open a save file',
-      message: `choose a .json file you made with export, then save file. ${isEmpty ? 'pictures can’t be edited.' : 'your canvas gets replaced, but you can undo that.'}`,
+      message: `choose a .json file you exported previously ♡${isEmpty ? '' : ' your current canvas will be replaced, but you can undo :3'}`,
       confirm: 'choose file',
       cancel: 'cancel',
       hideKey: 'fairy-hide-upload-help',

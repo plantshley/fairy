@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion';
 import { PanelHeading } from '../PanelHeading';
 
-// Sized to fill the buttons, which are 3, 4, or 5 across.
-const EMOJI_SIZE = 'text-[12vw] sm:text-6xl leading-none sm:leading-none';
-const NAME_SIZE = 'text-[clamp(13px,4vw,16px)] sm:text-lg md:text-base font-semibold leading-tight sm:leading-tight md:leading-tight text-center';
+// The buttons are 3, 4, or 5 across.
+const EMOJI_SIZE = 'text-[9vw] sm:text-[2.75rem] leading-none sm:leading-none';
+const NAME_SIZE = 'text-[clamp(11px,3.3vw,13px)] sm:text-[15px] font-semibold leading-tight sm:leading-tight text-center';
 
 export const BodyTypeTabContent = ({
   bodyTypes,

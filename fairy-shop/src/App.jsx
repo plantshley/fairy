@@ -67,7 +67,7 @@ function App() {
   // standard left rail and AnimatedBackground are suppressed. CursorSparkles is
   // kept on pixel pages. See src/themes.js (layout flag) and src/styles/pixel.css.
   const pixel = currentTheme.layout === 'pixel';
-  const { shown: location, changes, onPageReady, replay } = usePageCover({
+  const { shown: location, changes, onPageReady, replay, coverChange } = usePageCover({
     enabled: pixel && !a11y.reduceMotion,
     loadPage: loadPixelPage,
   });
@@ -110,8 +110,14 @@ function App() {
 
   // Only a theme that someone picked is stored, so everyone else gets DEFAULT_THEME
   // even if it changes later.
+  const pickedThemeRef = useRef(null);
   const chooseTheme = (theme) => {
-    setCurrentTheme(theme);
+    pickedThemeRef.current = theme; // They may pick another one during the transition.
+    const change = () => setCurrentTheme(pickedThemeRef.current);
+    // The other pages are different components in the pixel theme. The Build page is the
+    // same one, so it keeps what's selected and open.
+    if (theme.layout === 'pixel' && !pixel && !a11y.reduceMotion) coverChange(change, { restart: activeTab !== 'build' });
+    else change();
     try {
       localStorage.setItem('fairy-theme', theme.id);
     } catch {

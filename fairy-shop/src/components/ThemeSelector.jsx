@@ -226,6 +226,9 @@ export const ThemeSelector = ({ currentTheme, onThemeChange, activeTab }) => {
             >
               {/* Modal */}
               <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Choose a theme"
                 className="theme-picker backdrop-blur-md rounded-3xl p-6 shadow-2xl"
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}

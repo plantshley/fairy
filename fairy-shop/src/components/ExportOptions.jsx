@@ -24,7 +24,7 @@ const swatchStyle = (id) => {
 };
 
 const OptionButtons = ({ onExport, name, onNameChange }) => (
-  <div className="space-y-1.5">
+  <div className="export-options space-y-1.5">
     <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
       Design name
       {/* 16px, because iPhones zoom in on anything smaller. */}
@@ -60,7 +60,7 @@ const OptionButtons = ({ onExport, name, onNameChange }) => (
       style={{ background: 'var(--bg-gradient-start)', color: 'var(--text-primary)' }}
       onClick={() => onExport('file')}
     >
-      <span aria-hidden="true" className="w-4 shrink-0 text-center leading-none">📄</span>
+      <span aria-hidden="true" className="w-4 shrink-0 text-center text-sm leading-none">📄</span>
       Save file (to edit later)
     </button>
   </div>
@@ -82,6 +82,7 @@ const ExportModal = ({ onClose, theme, options }) => {
   }, [onClose]);
 
   const isDarkTheme = theme?.id === 'midnightVelvetMeadow';
+  const pixel = theme?.layout === 'pixel';
   return createPortal(
     <motion.div
       className="lowercase-ui fixed inset-0 z-[60] bg-black/30 backdrop-blur-sm flex items-center justify-center px-4"
@@ -97,13 +98,17 @@ const ExportModal = ({ onClose, theme, options }) => {
         style={{ backgroundColor: isDarkTheme ? 'rgba(42, 16, 53, 0.95)' : 'rgba(255, 255, 255, 0.95)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-sm font-medium mb-3 text-center" style={{ color: 'var(--text-primary)' }}>
+        <p className={`${pixel ? 'font-mono text-lg' : 'text-sm font-medium'} mb-3 text-center`} style={{ color: 'var(--text-primary)' }}>
           Export
         </p>
         <OptionButtons {...options} />
+        {/* Matches the cancel button in ThemedDialog. */}
         <button
-          className="mt-3 w-full py-1.5 text-xs"
-          style={{ color: 'var(--text-secondary)' }}
+          type="button"
+          className={`mt-4 w-full ${pixel ? 'pxbtn' : 'soft-hover py-2 px-4 rounded-full font-bonbon text-base'}`}
+          style={pixel
+            ? { '--btn-bg': '#fff', '--btn-fg': 'var(--d-plum)' }
+            : { background: isDarkTheme ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)', color: 'var(--text-primary)' }}
           onClick={onClose}
         >
           Cancel

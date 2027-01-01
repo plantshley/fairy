@@ -12,6 +12,8 @@ const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve
  *   changes: goes up by one for each page that changed behind a cover.
  *   onPageReady: call it when the new page has mounted.
  *   replay(): plays the current page's transition without leaving it.
+ *   coverChange(change): makes some other change behind the home page's transition, even
+ *     while `enabled` is false. With `restart`, the page starts over like a new one.
  */
 export const usePageCover = ({ enabled, loadPage }) => {
   const location = useLocation();
@@ -29,13 +31,13 @@ export const usePageCover = ({ enabled, loadPage }) => {
     latestRef.current = { path: location.pathname, location, shown: shown.pathname };
   });
 
-  useEffect(() => {
-    const target = location.pathname;
-    if (!enabled || busyRef.current || (target === shown.pathname && !replaying)) return;
+  // change(startOver) runs while the page is hidden. startOver() gives the page a new key,
+  // and resolves once it's on the screen.
+  const playCover = useCallback((effect, change) => {
     busyRef.current = true;
-    loadPage(target).catch(() => {}); // Starts the download while the page is being covered.
+    loadPage(latestRef.current.path).catch(() => {}); // Starts the download while the page is being covered.
 
-    playPageCover(target === '/' ? 'stardust' : 'heart', async () => {
+    playPageCover(effect, async () => {
       // The visitor may have gone somewhere else in the meantime, such as back.
       const tooLong = new Promise((resolve) => { setTimeout(resolve, LONGEST_WAIT); });
       const loading = loadPage(latestRef.current.path).then(() => true, () => false);
@@ -45,27 +47,48 @@ export const usePageCover = ({ enabled, loadPage }) => {
         window.location.reload();
         await new Promise(() => {}); // Stays covered until the browser leaves.
       }
-      const latest = latestRef.current;
-      if (latest.path !== latest.shown) {
+      await change(() => {
         const ready = new Promise((resolve) => { readyRef.current = resolve; });
-        setShown(latest.location);
         setChanges((n) => n + 1);
-        await Promise.race([ready, tooLong]);
-      }
+        return Promise.race([ready, tooLong]);
+      });
       window.scrollTo({ top: 0, behavior: 'instant' });
       await nextFrame();
       await nextFrame();
+      await Promise.race([document.fonts.ready, tooLong]); // The page may be the first to use its fonts.
     }).then(() => {
       busyRef.current = false;
       setReplaying(false);
       setRuns((n) => n + 1); // Checks for a page change that came in during this one.
     });
-  }, [enabled, location, shown, replaying, runs, loadPage]);
+  }, [loadPage]);
+
+  useEffect(() => {
+    const target = location.pathname;
+    if (!enabled || busyRef.current || (target === shown.pathname && !replaying)) return;
+    playCover(target === '/' ? 'stardust' : 'heart', async (startOver) => {
+      const latest = latestRef.current;
+      if (latest.path === latest.shown) return;
+      setShown(latest.location);
+      await startOver();
+    });
+  }, [enabled, location, shown, replaying, runs, playCover]);
+
+  const coverChange = useCallback((change, { restart }) => {
+    if (busyRef.current) {
+      change();
+      return;
+    }
+    playCover('stardust', async (startOver) => {
+      change();
+      if (restart) await startOver();
+    });
+  }, [playCover]);
 
   const onPageReady = useCallback(() => readyRef.current?.(), []);
   const replay = useCallback(() => {
     if (enabled) setReplaying(true);
   }, [enabled]);
 
-  return { shown, changes, onPageReady, replay };
+  return { shown, changes, onPageReady, replay, coverChange };
 };
